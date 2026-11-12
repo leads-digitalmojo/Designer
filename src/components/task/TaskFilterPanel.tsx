@@ -1,6 +1,9 @@
+import { statusLabel } from '../../utils/taskType';
 import { useTaskContext } from '../../context/TaskContext';
 import type { Status } from '../../types';
 
+
+const STATUSES: Status[] = ['Pending', 'Pending Approval', 'Rework', 'Changes', 'Approved'];
 
 export const TaskFilterPanel = () => {
     const { filters, setFilters } = useTaskContext();
@@ -34,15 +37,15 @@ export const TaskFilterPanel = () => {
                 <div>
                     <label className="text-[10px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-widest mb-3 block">Status</label>
                     <div className="flex flex-wrap gap-2">
-                        {['Pending', 'Pending Approval', 'Rework', 'Approved'].map(status => {
-                            const isSelected = filters.status.includes(status as any);
+                        {STATUSES.map(status => {
+                            const isSelected = filters.status.includes(status);
                             return (
                                 <button
                                     key={status}
-                                    onClick={() => handleStatusToggle(status as any)}
+                                    onClick={() => handleStatusToggle(status)}
                                     className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg border transition-all duration-300 ${isSelected ? 'bg-primary text-slate-900 border-primary shadow-md shadow-primary/20' : 'border-border-light dark:border-border-dark text-slate-900 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800'}`}
                                 >
-                                    {status === 'Pending Approval' ? 'SUBMITTED' : status}
+                                    {statusLabel(status)}
                                 </button>
                             );
                         })}

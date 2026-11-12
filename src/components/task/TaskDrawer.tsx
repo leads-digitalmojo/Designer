@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react';
+import { BrandSelect } from '../common/BrandSelect';
+import { ScopeToggle } from '../common/ScopeToggle';
+import { statusLabel, titleFor } from '../../utils/taskType';
+import { useState } from 'react';
 import { useTaskContext } from '../../context/TaskContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '../../utils/cn';
 import type { Status } from '../../types';
 import { format, parseISO, isPast, endOfDay } from 'date-fns';
-import { ASSIGNERS } from '../../constants/assigners';
 
 export const TaskDrawer = () => {
     const {
@@ -15,7 +17,6 @@ export const TaskDrawer = () => {
         updateTaskStatus,
         designers,
         activeDesignerId,
-        brands,
         creativeTypes,
         scopes,
         addComment
@@ -23,33 +24,33 @@ export const TaskDrawer = () => {
 
     const handleClose = () => setSelectedTask(null);
 
-    const [isEditing, setIsEditing] = useState(false);
+    const defaultScope = scopes.find(s => s.name === 'Social Media')?.name ?? scopes[0]?.name ?? '';
+    // Editing is remembered by task id, so opening a different task leaves edit mode by itself (no effect needed)
+    const [editingId, setEditingId] = useState<string | null>(null);
     const [editForm, setEditForm] = useState({ title: '', description: '', designerId: '', brand: '', creativeType: '', scope: '' });
     const [newComment, setNewComment] = useState('');
     const { updateTask, deleteTask } = useTaskContext();
-
-    // Reset local state when selectedTask changes
-    useEffect(() => {
-        if (selectedTask) {
-            setEditForm({
-                title: selectedTask.title,
-                description: selectedTask.description,
-                designerId: selectedTask.designerId,
-                brand: selectedTask.brand || '',
-                creativeType: selectedTask.creativeType || '',
-                scope: selectedTask.scope || ''
-            });
-            setIsEditing(false);
-        }
-    }, [selectedTask]);
+    const isEditing = !!selectedTask && editingId === selectedTask.id;
+    const startEditing = () => {
+        if (!selectedTask) return;
+        setEditForm({
+            title: selectedTask.title,
+            description: selectedTask.description,
+            designerId: selectedTask.designerId,
+            brand: selectedTask.brand || '',
+            creativeType: selectedTask.creativeType || '',
+            scope: selectedTask.scope || defaultScope
+        });
+        setEditingId(selectedTask.id);
+    };
 
     const handleSave = () => {
         if (selectedTask) {
             updateTask({
-                ...selectedTask,
+                id: selectedTask.id,
                 ...editForm
             });
-            setIsEditing(false);
+            setEditingId(null);
         }
     };
 
@@ -113,7 +114,7 @@ export const TaskDrawer = () => {
                                     {!isEditing && canEdit() && (
                                         <>
                                             <button
-                                                onClick={() => setIsEditing(true)}
+                                                onClick={startEditing}
                                                 className="p-2 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-full transition-colors text-slate-900 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white"
                                                 title="Edit Task"
                                             >
@@ -165,22 +166,13 @@ export const TaskDrawer = () => {
                                             <div className="grid grid-cols-2 gap-4">
                                                 <div>
                                                     <label className="text-[11px] uppercase font-bold text-slate-900 dark:text-slate-200 tracking-wider mb-2 block">Brand</label>
-                                                    <select
-                                                        value={editForm.brand}
-                                                        onChange={(e) => setEditForm(prev => ({ ...prev, brand: e.target.value }))}
-                                                        className="w-full bg-gray-50 dark:bg-slate-800/50 border border-border-light dark:border-border-dark rounded-xl px-4 py-3 text-slate-950 dark:text-white font-bold focus:outline-none focus:border-primary transition-all appearance-none cursor-pointer"
-                                                    >
-                                                        <option value="">Select Brand</option>
-                                                        {brands.map(b => (
-                                                            <option key={b.id} value={b.name}>{b.name}</option>
-                                                        ))}
-                                                    </select>
+                                                    <BrandSelect empty="Select Brand" value={editForm.brand} onChange={(v) => setEditForm(prev => ({ ...prev, brand: v, title: titleFor(v, prev.creativeType) || prev.title }))} className="w-full bg-gray-50 dark:bg-slate-800/50 border border-border-light dark:border-border-dark rounded-xl px-4 py-3 text-slate-950 dark:text-white font-bold focus:outline-none focus:border-primary transition-all appearance-none cursor-pointer" />
                                                 </div>
                                                 <div>
                                                     <label className="text-[11px] uppercase font-bold text-slate-900 dark:text-slate-200 tracking-wider mb-2 block">Type</label>
                                                     <select
                                                         value={editForm.creativeType}
-                                                        onChange={(e) => setEditForm(prev => ({ ...prev, creativeType: e.target.value }))}
+                                                        onChange={(e) => setEditForm(prev => ({ ...prev, creativeType: e.target.value, title: titleFor(prev.brand, e.target.value) || prev.title }))}
                                                         className="w-full bg-gray-50 dark:bg-slate-800/50 border border-border-light dark:border-border-dark rounded-xl px-4 py-3 text-slate-950 dark:text-white font-bold focus:outline-none focus:border-primary transition-all appearance-none cursor-pointer"
                                                     >
                                                         <option value="">Select Type</option>
@@ -193,21 +185,12 @@ export const TaskDrawer = () => {
 
                                             <div>
                                                 <label className="text-[11px] uppercase font-bold text-slate-900 dark:text-slate-200 tracking-wider mb-2 block">Scope</label>
-                                                <select
-                                                    value={editForm.scope}
-                                                    onChange={(e) => setEditForm(prev => ({ ...prev, scope: e.target.value }))}
-                                                    className="w-full bg-gray-50 dark:bg-slate-800/50 border border-border-light dark:border-border-dark rounded-xl px-4 py-3 text-slate-950 dark:text-white font-bold focus:outline-none focus:border-primary transition-all appearance-none cursor-pointer"
-                                                >
-                                                    <option value="">Select Scope</option>
-                                                    {scopes.map(s => (
-                                                        <option key={s.id} value={s.name}>{s.name}</option>
-                                                    ))}
-                                                </select>
+                                                <ScopeToggle value={editForm.scope} onChange={(v) => setEditForm(prev => ({ ...prev, scope: v }))} options={scopes.map(s => s.name)} />
                                             </div>
 
                                             <div className="flex justify-end gap-3 pt-4 border-t border-border-light dark:border-border-dark">
                                                 <button
-                                                    onClick={() => setIsEditing(false)}
+                                                    onClick={() => setEditingId(null)}
                                                     className="px-4 py-2 text-xs font-bold uppercase tracking-widest text-slate-900 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white transition-colors"
                                                 >
                                                     Cancel
@@ -263,7 +246,7 @@ export const TaskDrawer = () => {
 
                                 <div className="space-y-4 pt-4">
                                     <div className="flex flex-wrap gap-2">
-                                        {(['Pending', 'Pending Approval', 'Rework', 'Approved'] as Status[]).map((status) => {
+                                        {(['Pending', 'Pending Approval', 'Rework', 'Changes', 'Approved'] as Status[]).map((status) => {
                                             const isActive = selectedTask.status === status;
 
                                             // Determine if button should be disabled
@@ -273,7 +256,7 @@ export const TaskDrawer = () => {
                                             // Designers can move to Pending or Pending Approval
                                             // Managers can do everything
                                             if (role === 'Designer') {
-                                                if (status === 'Rework' || status === 'Approved') isStatusDisabled = true;
+                                                if (status === 'Rework' || status === 'Changes' || status === 'Approved') isStatusDisabled = true;
                                             }
 
                                             return (
@@ -290,12 +273,14 @@ export const TaskDrawer = () => {
                                                                     ? "bg-blue-500 text-white border-blue-500 shadow-lg shadow-blue-500/20"
                                                                     : status === 'Approved'
                                                                         ? "bg-green-500 text-white border-green-500 shadow-lg shadow-green-500/20"
-                                                                        : "bg-amber-500 text-white border-amber-500 shadow-lg shadow-amber-500/20"
+                                                                        : status === 'Changes'
+                                                                            ? "bg-purple-500 text-white border-purple-500 shadow-lg shadow-purple-500/20"
+                                                                            : "bg-amber-500 text-white border-amber-500 shadow-lg shadow-amber-500/20"
                                                             : "bg-gray-50 dark:bg-slate-800/50 border-border-light dark:border-border-dark text-slate-900 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 transition-colors",
                                                         isStatusDisabled && "opacity-30 cursor-not-allowed"
                                                     )}
                                                 >
-                                                    {status === 'Pending Approval' ? 'SUBMIT' : status}
+                                                    {statusLabel(status, selectedTask.creativeType)}
                                                 </button>
                                             );
                                         })}
@@ -361,15 +346,15 @@ export const TaskDrawer = () => {
                                             <div className="relative">
                                                 <select
                                                     value={selectedTask.designerId}
-                                                    disabled={role === 'Designer'}
+                                                    disabled={role === 'Designer' && selectedTask.designerId !== activeDesignerId}
                                                     onChange={(e) => {
                                                         const newDesignerId = e.target.value;
-                                                        updateTask({ ...selectedTask, designerId: newDesignerId });
+                                                        updateTask({ id: selectedTask.id, designerId: newDesignerId });
                                                         setEditForm(prev => ({ ...prev, designerId: newDesignerId }));
                                                     }}
                                                     className={cn(
                                                         "w-full pl-10 pr-8 py-2.5 bg-gray-50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-800 border border-border-light dark:border-border-dark rounded-xl text-slate-950 dark:text-white text-sm font-bold focus:outline-none transition-all appearance-none cursor-pointer",
-                                                        role === 'Designer' && "opacity-50 cursor-not-allowed"
+                                                        role === 'Designer' && selectedTask.designerId !== activeDesignerId && "opacity-50 cursor-not-allowed"
                                                     )}
                                                 >
                                                     {designers.map(d => (
@@ -397,40 +382,15 @@ export const TaskDrawer = () => {
                                     <div>
                                         <label className="text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200">Assigned By</label>
                                         <div className="mt-2">
-                                            <div className="relative">
-                                                <select
-                                                    value={selectedTask.assignedBy || ''}
-                                                    disabled={role === 'Designer'}
-                                                    onChange={(e) => {
-                                                        const newAssignedBy = e.target.value;
-                                                        updateTask({
-                                                            ...selectedTask,
-                                                            assignedBy: newAssignedBy,
-                                                            assignedByAvatar: null
-                                                        });
-                                                    }}
-                                                    className={cn(
-                                                        "w-full pl-10 pr-8 py-2.5 bg-gray-50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-800 border border-border-light dark:border-border-dark rounded-xl text-slate-950 dark:text-white text-sm font-bold focus:outline-none transition-all appearance-none cursor-pointer",
-                                                        role === 'Designer' && "opacity-50 cursor-not-allowed"
-                                                    )}
-                                                >
-                                                    <option value="" disabled>Select...</option>
-                                                    {ASSIGNERS.map(name => (
-                                                        <option key={name} value={name}>{name}</option>
-                                                    ))}
-                                                </select>
-                                                <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                                                    {selectedTask.assignedByAvatar ? (
-                                                        <div className="size-5 rounded-full bg-cover bg-center" style={{ backgroundImage: `url("${selectedTask.assignedByAvatar}")` }}></div>
-                                                    ) : (
-                                                        <div className="size-5 rounded-full bg-gray-200 dark:bg-slate-700 border border-border-light dark:border-border-dark flex items-center justify-center text-[10px] font-bold text-slate-900 dark:text-slate-200">
-                                                            {selectedTask.assignedBy?.[0] || '?'}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                                <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-900">
-                                                    <span className="material-symbols-outlined text-sm">expand_more</span>
-                                                </div>
+                                            <div className="flex items-center gap-3 w-full px-3 py-2.5 bg-gray-50 dark:bg-slate-800/50 border border-border-light dark:border-border-dark rounded-lg">
+                                                {selectedTask.assignedByAvatar ? (
+                                                    <div className="size-5 rounded-full bg-cover bg-center" style={{ backgroundImage: `url("${selectedTask.assignedByAvatar}")` }}></div>
+                                                ) : (
+                                                    <div className="size-5 rounded-full bg-gray-200 dark:bg-slate-700 border border-border-light dark:border-border-dark flex items-center justify-center text-[10px] font-bold text-slate-900 dark:text-slate-200">
+                                                        {selectedTask.assignedBy?.[0] || '?'}
+                                                    </div>
+                                                )}
+                                                <span className="text-sm font-bold text-slate-950 dark:text-white truncate">{selectedTask.assignedBy || 'Unknown'}</span>
                                             </div>
                                         </div>
                                     </div>
@@ -438,23 +398,11 @@ export const TaskDrawer = () => {
                                         <label className="text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 mb-1 block">Brand</label>
                                         <div className="mt-1">
                                             <div className="relative">
-                                                <select
-                                                    value={selectedTask.brand || ''}
-                                                    onChange={(e) => {
-                                                        const newBrand = e.target.value;
-                                                        updateTask({ ...selectedTask, brand: newBrand });
-                                                        setEditForm(prev => ({ ...prev, brand: newBrand }));
-                                                    }}
-                                                    className="w-full pl-3 pr-8 py-2.5 bg-gray-50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-800 border border-border-light dark:border-border-dark rounded-xl text-slate-950 dark:text-white text-sm font-bold focus:outline-none transition-all appearance-none cursor-pointer"
-                                                >
-                                                    <option value="">None</option>
-                                                    {brands.map(b => (
-                                                        <option key={b.id} value={b.name}>{b.name}</option>
-                                                    ))}
-                                                </select>
-                                                <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-900 dark:text-slate-200">
-                                                    <span className="material-symbols-outlined text-sm">expand_more</span>
-                                                </div>
+                                                <BrandSelect value={selectedTask.brand || ''} onChange={(newBrand) => {
+                                                    const title = titleFor(newBrand, selectedTask.creativeType) || selectedTask.title;
+                                                    updateTask({ id: selectedTask.id, brand: newBrand, title });
+                                                    setEditForm(prev => ({ ...prev, brand: newBrand, title }));
+                                                }} className="w-full pl-3 pr-8 py-2.5 bg-gray-50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-800 border border-border-light dark:border-border-dark rounded-xl text-slate-950 dark:text-white text-sm font-bold focus:outline-none transition-all appearance-none cursor-pointer" />
                                             </div>
                                         </div>
                                     </div>
@@ -466,8 +414,9 @@ export const TaskDrawer = () => {
                                                     value={selectedTask.creativeType || ''}
                                                     onChange={(e) => {
                                                         const newType = e.target.value;
-                                                        updateTask({ ...selectedTask, creativeType: newType });
-                                                        setEditForm(prev => ({ ...prev, creativeType: newType }));
+                                                        const title = titleFor(selectedTask.brand, newType) || selectedTask.title;
+                                                        updateTask({ id: selectedTask.id, creativeType: newType, title });
+                                                        setEditForm(prev => ({ ...prev, creativeType: newType, title }));
                                                     }}
                                                     className="w-full pl-3 pr-8 py-2.5 bg-gray-50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-800 border border-border-light dark:border-border-dark rounded-xl text-slate-950 dark:text-white text-sm font-bold focus:outline-none transition-all appearance-none cursor-pointer"
                                                 >
@@ -482,28 +431,16 @@ export const TaskDrawer = () => {
                                             </div>
                                         </div>
                                     </div>
+                                    {role === 'Manager' && (
+                                        <label className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-red-600 cursor-pointer">
+                                            <input type="checkbox" checked={!!selectedTask.priority} onChange={e => updateTask({ id: selectedTask.id, priority: e.target.checked })} className="size-4 accent-red-600" />
+                                            Priority (turns the task red)
+                                        </label>
+                                    )}
                                     <div>
                                         <label className="text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 mb-1 block">Scope</label>
                                         <div className="mt-1">
-                                            <div className="relative">
-                                                <select
-                                                    value={selectedTask.scope || ''}
-                                                    onChange={(e) => {
-                                                        const newScope = e.target.value;
-                                                        updateTask({ ...selectedTask, scope: newScope });
-                                                        setEditForm(prev => ({ ...prev, scope: newScope }));
-                                                    }}
-                                                    className="w-full pl-3 pr-8 py-2.5 bg-gray-50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-800 border border-border-light dark:border-border-dark rounded-xl text-slate-950 dark:text-white text-sm font-bold focus:outline-none transition-all appearance-none cursor-pointer"
-                                                >
-                                                    <option value="">None</option>
-                                                    {scopes.map(s => (
-                                                        <option key={s.id} value={s.name}>{s.name}</option>
-                                                    ))}
-                                                </select>
-                                                <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-900 dark:text-slate-200">
-                                                    <span className="material-symbols-outlined text-sm">expand_more</span>
-                                                </div>
-                                            </div>
+                                            <ScopeToggle compact value={selectedTask.scope || defaultScope} onChange={(v) => { updateTask({ id: selectedTask.id, scope: v }); setEditForm(prev => ({ ...prev, scope: v })); }} options={scopes.map(s => s.name)} />
                                         </div>
                                     </div>
                                     <div>

@@ -2,10 +2,12 @@ import { useState, useRef, useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '../../context/ThemeContext';
 import { useTaskContext } from '../../context/TaskContext';
+import type { Task } from '../../types';
+import toast from 'react-hot-toast';
 
 export const Header = () => {
     const { theme, toggleTheme } = useTheme();
-    const { allTasks, role, setFilters, setSelectedTask } = useTaskContext();
+    const { allTasks, role, setFilters, setSelectedTask, user, logout, changeRole, isAdmin, adminNeedsConfirm, resendVerification, refreshVerification } = useTaskContext();
     const location = useLocation();
     const navigate = useNavigate();
     const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -26,7 +28,7 @@ export const Header = () => {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    const handleReviewTask = (task: any) => {
+    const handleReviewTask = (task: Task) => {
         setIsNotificationOpen(false);
         setFilters({
             status: [],
@@ -56,7 +58,7 @@ export const Header = () => {
                             <button
                                 onClick={() => setIsNotificationOpen(!isNotificationOpen)}
                                 className="relative p-1.5 rounded-lg text-text-muted dark:text-text-muted-dark hover:text-text-main dark:hover:text-text-main-dark hover:bg-surface-dark/10 dark:hover:bg-surface-light/10 transition-all flex items-center justify-center group"
-                                title={`${pendingCount} tasks pending approval`}
+                                title={`${pendingCount} tasks in review`}
                             >
                                 <span className={`material-symbols-outlined text-[24px] transition-colors ${pendingCount > 0 ? 'text-red-500 animate-pulse' : ''}`}>
                                     notifications
@@ -72,7 +74,7 @@ export const Header = () => {
                             {isNotificationOpen && (
                                 <div className="absolute right-0 mt-2 w-80 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-xl shadow-2xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
                                     <div className="px-4 py-3 border-b border-border-light dark:border-border-dark bg-gray-50 dark:bg-slate-800/50 flex items-center justify-between">
-                                        <span className="text-xs font-bold text-text-main dark:text-text-main-dark uppercase tracking-wider">Pending Approvals</span>
+                                        <span className="text-xs font-bold text-text-main dark:text-text-main-dark uppercase tracking-wider">In Review</span>
                                         <span className="px-2 py-0.5 bg-red-500 text-white text-[10px] font-bold rounded-full">{pendingCount}</span>
                                     </div>
                                     <div className="max-h-96 overflow-y-auto">
@@ -102,7 +104,7 @@ export const Header = () => {
                                         ) : (
                                             <div className="px-4 py-8 text-center bg-white dark:bg-slate-800/30">
                                                 <span className="material-symbols-outlined text-3xl text-slate-300 mb-2">check_circle</span>
-                                                <p className="text-xs font-bold text-text-muted dark:text-text-muted-dark">No tasks pending review</p>
+                                                <p className="text-xs font-bold text-text-muted dark:text-text-muted-dark">No tasks in review</p>
                                             </div>
                                         )}
                                     </div>
@@ -139,12 +141,46 @@ export const Header = () => {
                     </Link>
 
                     <Link
+                        to="/log"
+                        className={`text-l font-bold tracking-wide transition-colors ${location.pathname === '/log' ? 'text-text-main dark:text-text-main-dark' : 'text-text-muted dark:text-text-muted-dark hover:text-text-main dark:hover:text-text-main-dark'}`}
+                    >
+                        Daily Log
+                    </Link>
+
+                    {isAdmin && (
+                        <Link
+                            to="/team"
+                            className={`text-l font-bold tracking-wide transition-colors ${location.pathname === '/team' ? 'text-text-main dark:text-text-main-dark' : 'text-text-muted dark:text-text-muted-dark hover:text-text-main dark:hover:text-text-main-dark'}`}
+                        >
+                            Team
+                        </Link>
+                    )}
+
+                    <Link
                         to="/categories"
                         className={`text-l font-bold  tracking-wide transition-colors ${location.pathname === '/categories' ? 'text-text-main dark:text-text-main-dark' : 'text-text-muted dark:text-text-muted-dark hover:text-text-main dark:hover:text-text-main-dark'}`}
                     >
                         Onboarding
                     </Link>
                     <div className="h-4 w-px bg-border-light dark:border-border-dark mx-2"></div>
+                    {adminNeedsConfirm && (
+                        <div className="flex items-center gap-2 rounded-lg bg-amber-100 dark:bg-amber-900/30 px-3 py-1.5 text-xs font-bold text-amber-900 dark:text-amber-200" role="status">
+                            Confirm your email for admin access
+                            <button onClick={() => resendVerification().then(() => toast.success(`Link sent to ${user?.email}. Click it, then press "I confirmed".`)).catch(e => toast.error(e.message))} className="underline">Send link</button>
+                            <button onClick={() => refreshVerification().then(ok => ok ? toast.success('Confirmed. You now have admin access.') : toast.error('Not confirmed yet.'))} className="underline">I confirmed</button>
+                        </div>
+                    )}
+                    {user && (
+                        <div className="flex items-center gap-2 text-sm">
+                            {user.photo && <img src={user.photo} alt="" referrerPolicy="no-referrer" className="size-7 rounded-full" />}
+                            <div className="leading-tight">
+                                <div className="font-bold text-text-main dark:text-text-main-dark" title={user.email}>{user.name}</div>
+                                <div className="text-[10px] uppercase tracking-wider text-text-muted dark:text-text-muted-dark">{user.isAdmin ? 'Admin' : user.kind === 'designer' ? 'Designer' : 'Account manager'}</div>
+                            </div>
+                            {!user.isAdmin && <button onClick={changeRole} className="text-xs font-bold uppercase tracking-wider text-text-muted dark:text-text-muted-dark hover:text-text-main dark:hover:text-text-main-dark transition-colors">Change role</button>}
+                            <button onClick={logout} className="text-xs font-bold uppercase tracking-wider text-text-muted dark:text-text-muted-dark hover:text-red-600 transition-colors">Sign out</button>
+                        </div>
+                    )}
                     <button
                         onClick={toggleTheme}
                         className="p-1.5 rounded-lg text-text-muted dark:text-text-muted-dark hover:text-text-main dark:hover:text-text-main-dark hover:bg-surface-dark/10 dark:hover:bg-surface-light/10 transition-all flex items-center justify-center"

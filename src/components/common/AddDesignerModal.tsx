@@ -4,15 +4,14 @@ import { Modal } from './Modal';
 import toast from 'react-hot-toast';
 
 export const AddDesignerModal = () => {
-    const { isAddDesignerOpen, setAddDesignerOpen } = useTaskContext();
+    const { isAddDesignerOpen, setAddDesignerOpen, addDesigner, isAdmin } = useTaskContext();
     const [name, setName] = useState('');
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!isAdmin) { toast.error('Only admins can add designers.'); return; }
         if (name.trim()) {
-            // Note: Designer management is currently hardcoded in mockData.ts
-            // This modal is a placeholder for future functionality
-            toast.error('Designer management requires code update. Contact admin.');
+            await addDesigner(name);
             setName('');
             setAddDesignerOpen(false);
         }
@@ -36,16 +35,20 @@ export const AddDesignerModal = () => {
                         className="w-full bg-gray-50 dark:bg-slate-800/50 border border-border-light dark:border-border-dark rounded-xl px-4 py-3 text-text-main dark:text-text-main-dark font-bold placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:border-primary transition-all shadow-inner"
                     />
                 </div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-amber-500 bg-amber-500/10 p-3 rounded-xl border border-amber-500/20">
-                    Note: Adding new designers requires updating the codebase. Please contact your admin.
-                </p>
                 <div className="flex justify-end gap-3 mt-4">
                     <button
                         type="button"
                         onClick={() => setAddDesignerOpen(false)}
                         className="px-6 py-2.5 text-xs font-bold uppercase tracking-widest text-text-muted dark:text-text-muted-dark hover:text-text-main dark:hover:text-text-main-dark transition-colors"
                     >
-                        Close
+                        Cancel
+                    </button>
+                    <button
+                        type="submit"
+                        disabled={!name.trim()}
+                        className="px-6 py-2.5 text-xs font-bold uppercase tracking-widest bg-primary text-slate-900 rounded-xl disabled:opacity-50"
+                    >
+                        Add designer
                     </button>
                 </div>
             </form>

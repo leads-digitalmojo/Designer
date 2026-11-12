@@ -1,258 +1,153 @@
 import { useMemo, useState } from 'react';
-import { useTaskContext } from '../../context/TaskContext';
-import { cn } from '../../utils/cn';
-import { motion, AnimatePresence } from 'framer-motion';
-import type { BrandQuota } from '../../types';
-import { ASSIGNERS } from '../../constants/assigners';
 import toast from 'react-hot-toast';
+import { format } from 'date-fns';
+import { useTaskContext } from '../../context/TaskContext';
+import { ScopeToggle } from '../common/ScopeToggle';
+import { mediaKind, syncedDay } from '../../utils/taskType';
+import { cn } from '../../utils/cn';
 
+const cell = 'border border-border-light dark:border-border-dark';
+const head = `${cell} px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider text-center`;
+const input = 'bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark text-text-main dark:text-text-main-dark rounded-lg px-2 py-1.5 text-sm font-bold outline-none focus:border-primary';
 
-
+/**
+ * Targets and deliveries per brand for one scope (Social Media, Ads).
+ * Every brand has a row, so the table grows with the number of brands. Only admins set targets.
+ * "Delivered" is counted live from tasks that are Approved in the chosen month.
+ */
 export const ScopeTrackingTab = () => {
-    const { tasks, quotas, updateQuota } = useTaskContext();
+    const { allTasks, brands, scopes, quotas, updateQuota, isAdmin } = useTaskContext();
+    const scopeNames = scopes.map(s => s.name);
+    const [scope, setScope] = useState(scopeNames.includes('Social Media') ? 'Social Media' : scopeNames[0] ?? '');
+    const [month, setMonth] = useState(format(new Date(), 'yyyy-MM'));
+    const [editing, setEditing] = useState<string | null>(null); // brand being edited
+    const [form, setForm] = useState({ statics: 0, reels: 0 });
 
-    const [editingId, setEditingId] = useState<string | null>(null);
-    const [editForm, setEditForm] = useState<Partial<BrandQuota>>({});
-
-    const activeScope = "Social Media";
-
-    const brandStats = useMemo(() => {
-        const scopeQuotas = quotas.filter(q => q.scopeId === activeScope);
-
-        return scopeQuotas.map(quota => {
-            const liveStatics = tasks.filter(t =>
-                t.brand === quota.brandId &&
-                t.scope === quota.scopeId &&
-                t.creativeType === "Statics" &&
-                t.status === "Approved"
-            );
-
-            const liveReels = tasks.filter(t =>
-                t.brand === quota.brandId &&
-                t.scope === quota.scopeId &&
-                t.creativeType === "Reels" &&
-                t.status === "Approved"
-            );
-
-            const targetStatics = quota.targets?.Statics || 0;
-            const targetReels = quota.targets?.Reels || 0;
-
-            // Use actual delivered counts from database
-            const deliveredStatics = quota.delivered?.Statics || 0;
-            const deliveredReels = quota.delivered?.Reels || 0;
-
-            const totalTarget = targetStatics + targetReels;
-            const totalDelivered = deliveredStatics + deliveredReels;
-            const efficiency = totalTarget ? Math.round((totalDelivered / totalTarget) * 100) : 0;
-
-            return {
-                id: quota.id,
-                brand: quota.brandId,
-                designer: quota.assignedDesigner || "Unassigned",
-                statics: {
-                    target: targetStatics,
-                    delivered: deliveredStatics,
-                    live: liveStatics
-                },
-                reels: {
-                    target: targetReels,
-                    delivered: deliveredReels,
-                    live: liveReels
-                },
-                total: { target: totalTarget, delivered: totalDelivered },
-                efficiency
-            };
-        }).sort((a, b) => b.efficiency - a.efficiency);
-    }, [tasks, quotas]);
-
-
-
-    const handleStartEdit = (item: typeof brandStats[0]) => {
-        setEditingId(item.id);
-        setEditForm({
-            brandId: item.brand,
-            assignedDesigner: item.designer,
-            scopeId: activeScope,
-            targets: { Statics: item.statics.target, Reels: item.reels.target }
+    const rows = useMemo(() => {
+        const done = allTasks.filter(t => t.status === 'Approved' && t.scope === scope && syncedDay(t).startsWith(month));
+        return [...brands].sort((a, b) => a.name.localeCompare(b.name)).map(b => {
+            const q = quotas.find(x => x.brandId === b.name && x.scopeId === scope);
+            const mine = done.filter(t => t.brand === b.name);
+            const dStatics = mine.filter(t => mediaKind(t.creativeType) === 'static').length;
+            const dReels = mine.length - dStatics;
+            const tStatics = q?.targets?.Statics || 0, tReels = q?.targets?.Reels || 0;
+            const target = tStatics + tReels, delivered = dStatics + dReels;
+            return { brand: b.name, tStatics, tReels, dStatics, dReels, pct: target ? Math.round((delivered / target) * 100) : 0, target };
         });
-    };
+    }, [allTasks, brands, quotas, scope, month]);
 
-    const handleSaveEdit = async () => {
-        if (!editingId) return;
+    const total = rows.reduce((t, r) => ({ ts: t.ts + r.tStatics, tr: t.tr + r.tReels, ds: t.ds + r.dStatics, dr: t.dr + r.dReels }), { ts: 0, tr: 0, ds: 0, dr: 0 });
+    const isThisMonth = month === format(new Date(), 'yyyy-MM');
 
+    const start = (r: typeof rows[number]) => { setEditing(r.brand); setForm({ statics: r.tStatics, reels: r.tReels }); };
+    const save = async () => {
+        if (!editing) return;
         try {
-            await updateQuota({
-                id: editingId,
-                brandId: editForm.brandId,
-                scopeId: activeScope,
-                assignedDesigner: editForm.assignedDesigner,
-                targets: {
-                    Statics: editForm.targets?.Statics || 0,
-                    Reels: editForm.targets?.Reels || 0
-                }
-            });
-            toast.success('Quota updated successfully');
-            setEditingId(null);
-        } catch (e) {
-            toast.error('Failed to update quota');
+            await updateQuota({ brandId: editing, scopeId: scope, targets: { Statics: Math.max(0, form.statics), Reels: Math.max(0, form.reels) } });
+            toast.success(`${editing}: ${scope} targets saved`);
+            setEditing(null);
+        } catch {
+            toast.error('Could not save the targets');
         }
     };
 
     return (
-        <div className="space-y-8 animate-in fade-in duration-500">
-            {/* Header */}
-            <div className="flex items-center justify-between">
+        <div className="space-y-6 animate-in fade-in duration-500">
+            <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <h3 className="text-2xl font-bold text-text-main dark:text-text-main-dark tracking-tight transition-colors word-spacing-wide">Social Media Scope</h3>
-                    <p className="text-base font-semibold text-text-muted dark:text-text-muted-dark transition-colors word-spacing-wide">Target vs Delivered metrics</p>
+                    <h3 className="text-2xl font-bold text-text-main dark:text-text-main-dark tracking-tight">{scope} Scope</h3>
+                    <p className="text-sm font-semibold text-text-muted dark:text-text-muted-dark">
+                        {rows.length} brand{rows.length === 1 ? '' : 's'} · targets {total.ts} statics + {total.tr} reels · delivered {total.ds} + {total.dr}
+                        {!isAdmin && ' · only admins can set targets'}
+                    </p>
                 </div>
-                <div className="flex gap-2">
-
+                <div className="flex flex-wrap items-center gap-3">
+                    <div className="w-72"><ScopeToggle compact value={scope} onChange={s => { setScope(s); setEditing(null); }} options={scopeNames} /></div>
+                    <input type="month" value={month} onChange={e => e.target.value && setMonth(e.target.value)} aria-label="Month" className={cn(input, 'px-3 py-2')} />
                 </div>
             </div>
 
-
-
-            {/* Brand Stats Table */}
-            <div className="bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-2xl shadow-sm overflow-hidden mb-8 transition-colors">
-                <table className="w-full text-left border-collapse">
+            <div className="bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark rounded-2xl shadow-sm overflow-x-auto">
+                <table className="w-full min-w-[700px] text-left border-collapse">
                     <thead>
-                        {/* Main header row */}
-                        <tr className="bg-gray-50 dark:bg-slate-800/50 border-b border-border-light dark:border-border-dark">
-                            <th rowSpan={2} className="px-6 py-4 text-xs font-bold text-text-muted dark:text-text-muted-dark uppercase tracking-wider border-r border-border-light dark:border-border-dark align-middle">Brand</th>
-                            <th rowSpan={2} className="px-6 py-4 text-xs font-bold text-text-muted dark:text-text-muted-dark uppercase tracking-wider border-r border-border-light dark:border-border-dark align-middle">Manager</th>
-                            <th colSpan={2} className="px-4 py-3 text-xs font-bold text-primary-dark dark:text-primary uppercase tracking-wider text-center border-r border-border-light dark:border-border-dark bg-primary/20 transition-colors">Targets</th>
-                            <th colSpan={2} className="px-4 py-3 text-xs font-bold text-green-600 dark:text-green-400 uppercase tracking-wider text-center border-r border-border-light dark:border-border-dark bg-green-50/50 dark:bg-green-900/10 transition-colors">Delivered</th>
-                            <th rowSpan={2} className="px-4 py-4 text-xs font-bold text-text-muted dark:text-text-muted-dark uppercase tracking-wider text-center align-middle border-r border-border-light dark:border-border-dark">Status</th>
-                            <th rowSpan={2} className="px-4 py-4 text-xs font-bold text-text-muted dark:text-text-muted-dark uppercase tracking-wider text-center align-middle">Actions</th>
+                        <tr className="bg-gray-50 dark:bg-slate-800/50">
+                            <th rowSpan={2} className={`${head} text-left`}>Brand</th>
+                            <th colSpan={2} className={cn(head, 'bg-yellow-100 text-yellow-900 dark:bg-yellow-900/30 dark:text-yellow-200')}>Targets</th>
+                            <th colSpan={2} className={cn(head, 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300')}>Delivered</th>
+                            <th rowSpan={2} className={head}>Status</th>
+                            {isAdmin && <th rowSpan={2} className={head}>Actions</th>}
                         </tr>
-                        {/* Sub-header row */}
-                        <tr className="bg-gray-50/70 dark:bg-slate-800/30 border-b border-border-light dark:border-border-dark">
-                            <th className="px-4 py-2.5 text-[11px] font-bold text-text-muted dark:text-text-muted-dark uppercase tracking-wider text-center border-r border-border-light dark:border-border-dark bg-primary/5 dark:bg-primary/5">Statics</th>
-                            <th className="px-4 py-2.5 text-[11px] font-bold text-text-muted dark:text-text-muted-dark uppercase tracking-wider text-center border-r border-border-light dark:border-border-dark bg-primary/5 dark:bg-primary/5">Reels</th>
-                            <th className="px-4 py-2.5 text-[11px] font-bold text-text-muted dark:text-text-muted-dark uppercase tracking-wider text-center border-r border-border-light dark:border-border-dark bg-green-50/30 dark:bg-green-900/5">Statics</th>
-                            <th className="px-4 py-2.5 text-[11px] font-bold text-text-muted dark:text-text-muted-dark uppercase tracking-wider text-center border-r border-border-light dark:border-border-dark bg-green-50/30 dark:bg-green-900/5">Reels</th>
+                        <tr className="bg-gray-50/70 dark:bg-slate-800/30">
+                            {['Statics', 'Reels', 'Statics', 'Reels'].map((h, i) => (
+                                <th key={i} className={cn(head, 'font-semibold text-text-muted dark:text-text-muted-dark', i < 2 ? 'bg-yellow-50 dark:bg-yellow-900/10' : 'bg-green-50 dark:bg-green-900/10')}>{h}</th>
+                            ))}
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-border-light dark:divide-border-dark">
-                        <AnimatePresence mode='popLayout'>
-                            {brandStats.map((item) => (
-                                <motion.tr
-                                    layout
-                                    key={item.id}
-                                    className={cn("hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors group", editingId === item.id && "bg-primary/10 dark:bg-primary/20")}
-                                >
-                                    {editingId === item.id ? (
-                                        <>
-                                            {/* Edit Mode */}
-                                            <td className="px-6 py-4 border-r border-border-light dark:border-border-dark">
-                                                <span className="font-bold text-text-main dark:text-text-main-dark text-base">{item.brand}</span>
-                                            </td>
-                                            <td className="px-3 py-3 border-r border-border-light dark:border-border-dark">
-                                                <select
-                                                    value={editForm.assignedDesigner || ''}
-                                                    onChange={e => setEditForm(prev => ({ ...prev, assignedDesigner: e.target.value }))}
-                                                    className="w-full bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark text-text-main dark:text-text-main-dark rounded px-2 py-1 text-xs outline-none transition-colors"
-                                                >
-                                                    <option value="">Unassigned</option>
-                                                    {ASSIGNERS.map(name => <option key={name} value={name}>{name}</option>)}
-                                                </select>
-                                            </td>
-                                            <td className="px-3 py-3 text-center border-r border-border-light dark:border-border-dark bg-primary/5 dark:bg-primary/10">
-                                                <input
-                                                    type="number"
-                                                    value={editForm.targets?.Statics || 0}
-                                                    onChange={e => setEditForm(prev => ({ ...prev, targets: { ...prev.targets, Statics: parseInt(e.target.value) || 0 } }))}
-                                                    className="w-14 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark text-text-main dark:text-text-main-dark rounded px-2 py-1 text-xs text-center outline-none transition-colors"
-                                                />
-                                            </td>
-                                            <td className="px-3 py-3 text-center border-r border-border-light dark:border-border-dark bg-primary/5 dark:bg-primary/10">
-                                                <input
-                                                    type="number"
-                                                    value={editForm.targets?.Reels || 0}
-                                                    onChange={e => setEditForm(prev => ({ ...prev, targets: { ...prev.targets, Reels: parseInt(e.target.value) || 0 } }))}
-                                                    className="w-14 bg-surface-light dark:bg-surface-dark border border-border-light dark:border-border-dark text-text-main dark:text-text-main-dark rounded px-2 py-1 text-xs text-center outline-none transition-colors"
-                                                />
-                                            </td>
-                                            <td className="px-6 py-4 text-center border-r border-border-light dark:border-border-dark bg-green-50/5 dark:bg-green-900/5">
-                                                <span className="text-sm font-bold text-text-muted dark:text-text-muted-dark">{item.statics.delivered}</span>
-                                            </td>
-                                            <td className="px-6 py-4 text-center border-r border-border-light dark:border-border-dark bg-green-50/5 dark:bg-green-900/5">
-                                                <span className="text-sm font-bold text-text-muted dark:text-text-muted-dark">{item.reels.delivered}</span>
-                                            </td>
-                                            <td className="px-4 py-3 text-center border-r border-border-light dark:border-border-dark">
-                                                <span className="text-[11px] font-bold text-text-muted dark:text-text-muted-dark italic tracking-wide">Editing</span>
-                                            </td>
-                                            <td className="px-4 py-3 text-center">
-                                                <div className="flex items-center justify-center gap-1">
-                                                    <button onClick={handleSaveEdit} className="p-1.5 bg-green-500 text-white rounded hover:bg-green-600 transition-colors shadow-sm shadow-green-500/10">
-                                                        <span className="material-symbols-outlined text-[14px]">check</span>
-                                                    </button>
-                                                    <button onClick={() => setEditingId(null)} className="p-1.5 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded hover:bg-slate-300 dark:hover:bg-slate-600 transition-colors">
-                                                        <span className="material-symbols-outlined text-[14px]">close</span>
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </>
-                                    ) : (
-                                        <>
-                                            {/* View Mode */}
-                                            <td className="px-6 py-5 border-r border-border-light dark:border-border-dark">
-                                                <div className="flex items-center gap-2">
-                                                    <span className="font-bold text-text-main dark:text-text-main-dark transition-colors text-base">{item.brand}</span>
-                                                    {new Date().getDate() > 15 && item.efficiency < 50 && (
-                                                        <span className="material-symbols-outlined text-red-500 text-[20px] animate-pulse drop-shadow-[0_0_4px_rgba(239,68,68,0.6)]" title="Behind Schedule - Less than 50% delivered after 15th">error</span>
-                                                    )}
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-5 border-r border-border-light dark:border-border-dark">
-                                                <span className="text-text-main dark:text-text-main-dark text-sm font-bold tracking-wide">{item.designer}</span>
-                                            </td>
-                                            <td className="px-6 py-5 text-center border-r border-border-light dark:border-border-dark bg-primary/5 dark:bg-primary/10">
-                                                <span className="text-sm font-bold text-text-main dark:text-text-main-dark">{item.statics.target || "-"}</span>
-                                            </td>
-                                            <td className="px-6 py-5 text-center border-r border-border-light dark:border-border-dark bg-primary/5 dark:bg-primary/10">
-                                                <span className="text-sm font-bold text-text-main dark:text-text-main-dark">{item.reels.target || "-"}</span>
-                                            </td>
-                                            <td className="px-6 py-5 text-center border-r border-border-light dark:border-border-dark bg-green-50/5 dark:bg-green-900/5">
-                                                <span className="text-sm font-bold text-text-main dark:text-text-main-dark">{item.statics.delivered || "-"}</span>
-                                            </td>
-                                            <td className="px-6 py-5 text-center border-r border-border-light dark:border-border-dark bg-green-50/5 dark:bg-green-900/5">
-                                                <span className="text-sm font-bold text-text-main dark:text-text-main-dark">{item.reels.delivered || "-"}</span>
-                                            </td>
-                                            <td className="px-4 py-5 text-center border-r border-border-light dark:border-border-dark">
-                                                <div className="flex flex-col items-center gap-1">
-                                                    <div className="w-14 h-1.5 bg-gray-100 dark:bg-slate-700 rounded-full overflow-hidden transition-colors">
-                                                        <div className={cn("h-full transition-all duration-1000", item.efficiency >= 50 ? "bg-green-500" : "bg-red-500")} style={{ width: `${Math.min(item.efficiency, 100)}%` }} />
-                                                    </div>
-                                                    <span className="text-[11px] font-bold text-text-muted dark:text-text-muted-dark">{item.efficiency}%</span>
-                                                </div>
-                                            </td>
-                                            <td className="px-4 py-4 text-center">
-                                                <button
-                                                    onClick={() => handleStartEdit(item)}
-                                                    className="p-1.5 text-slate-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 rounded transition-colors opacity-0 group-hover:opacity-100"
-                                                >
-                                                    <span className="material-symbols-outlined text-[16px]">edit</span>
-                                                </button>
-                                            </td>
-                                        </>
+                    <tbody>
+                        {rows.map(r => (
+                            <tr key={r.brand} className={cn('hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors', editing === r.brand && 'bg-primary/10')}>
+                                <td className={`${cell} px-5 py-3 font-bold text-text-main dark:text-text-main-dark`}>
+                                    {r.brand}
+                                    {isThisMonth && new Date().getDate() > 15 && r.target > 0 && r.pct < 50 && (
+                                        <span className="material-symbols-outlined text-red-500 text-[18px] align-middle ml-1.5" title="Behind schedule">warning</span>
                                     )}
-                                </motion.tr>
-                            ))}
-                        </AnimatePresence>
-
-                        {brandStats.length === 0 && (
-                            <tr>
-                                <td colSpan={8} className="px-6 py-12 text-center text-slate-400">
-                                    <p className="text-sm font-medium">No brand data available.</p>
                                 </td>
+                                {editing === r.brand ? (
+                                    <>
+                                        <td className={`${cell} px-3 py-2 text-center bg-yellow-50/50`}><input type="number" min={0} value={form.statics} onChange={e => setForm(f => ({ ...f, statics: parseInt(e.target.value) || 0 }))} aria-label="Statics target" className={cn(input, 'w-16 text-center')} /></td>
+                                        <td className={`${cell} px-3 py-2 text-center bg-yellow-50/50`}><input type="number" min={0} value={form.reels} onChange={e => setForm(f => ({ ...f, reels: parseInt(e.target.value) || 0 }))} aria-label="Reels target" className={cn(input, 'w-16 text-center')} /></td>
+                                    </>
+                                ) : (
+                                    <>
+                                        <td className={`${cell} px-3 py-3 text-center font-bold bg-yellow-50/30 dark:bg-yellow-900/5`}>{r.tStatics || '-'}</td>
+                                        <td className={`${cell} px-3 py-3 text-center font-bold bg-yellow-50/30 dark:bg-yellow-900/5`}>{r.tReels || '-'}</td>
+                                    </>
+                                )}
+                                <td className={`${cell} px-3 py-3 text-center font-bold bg-green-50/30 dark:bg-green-900/5`}>{r.dStatics || '-'}</td>
+                                <td className={`${cell} px-3 py-3 text-center font-bold bg-green-50/30 dark:bg-green-900/5`}>{r.dReels || '-'}</td>
+                                <td className={`${cell} px-4 py-3`}>
+                                    {r.target > 0 ? (
+                                        <div className="flex flex-col items-center gap-1">
+                                            <div className="w-16 h-1.5 bg-gray-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                                                <div className={cn('h-full', r.pct >= 50 ? 'bg-green-500' : 'bg-red-500')} style={{ width: `${Math.min(r.pct, 100)}%` }} />
+                                            </div>
+                                            <span className="text-[11px] font-bold text-text-muted dark:text-text-muted-dark">{r.pct}%</span>
+                                        </div>
+                                    ) : <span className="block text-center text-[11px] text-text-muted">no target</span>}
+                                </td>
+                                {isAdmin && (
+                                    <td className={`${cell} px-3 py-2 text-center`}>
+                                        {editing === r.brand ? (
+                                            <div className="flex items-center justify-center gap-1">
+                                                <button onClick={save} aria-label="Save targets" className="p-1.5 bg-green-500 text-white rounded hover:bg-green-600"><span className="material-symbols-outlined text-[16px]">check</span></button>
+                                                <button onClick={() => setEditing(null)} aria-label="Cancel" className="p-1.5 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 rounded"><span className="material-symbols-outlined text-[16px]">close</span></button>
+                                            </div>
+                                        ) : (
+                                            <button onClick={() => start(r)} aria-label={`Set ${r.brand} targets`} className="px-3 py-1 text-xs font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-lg hover:opacity-90">{r.target ? 'Edit' : 'Add'}</button>
+                                        )}
+                                    </td>
+                                )}
                             </tr>
+                        ))}
+                        {rows.length === 0 && (
+                            <tr><td colSpan={isAdmin ? 7 : 6} className="px-6 py-12 text-center text-sm font-medium text-text-muted">No brands yet. Add them on the Onboarding page.</td></tr>
                         )}
                     </tbody>
+                    {rows.length > 0 && (
+                        <tfoot>
+                            <tr className="bg-gray-50 dark:bg-slate-800/60 font-bold">
+                                <td className={`${cell} px-5 py-3 text-xs uppercase tracking-wider`}>All {rows.length} brands</td>
+                                <td className={`${cell} px-3 py-3 text-center`}>{total.ts}</td>
+                                <td className={`${cell} px-3 py-3 text-center`}>{total.tr}</td>
+                                <td className={`${cell} px-3 py-3 text-center`}>{total.ds}</td>
+                                <td className={`${cell} px-3 py-3 text-center`}>{total.dr}</td>
+                                <td className={`${cell} px-3 py-3 text-center text-xs`}>{total.ts + total.tr ? Math.round(((total.ds + total.dr) / (total.ts + total.tr)) * 100) + '%' : '-'}</td>
+                                {isAdmin && <td className={cell} />}
+                            </tr>
+                        </tfoot>
+                    )}
                 </table>
             </div>
         </div>
     );
 };
-

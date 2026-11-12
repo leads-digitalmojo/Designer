@@ -2,21 +2,25 @@ import React, { useState } from 'react';
 import { useTaskContext } from '../context/TaskContext';
 import { Header } from '../components/layout/Header';
 import { motion } from 'framer-motion';
-import toast from 'react-hot-toast';
 
 export const Categories = () => {
     const {
-        brands, addBrand, deleteBrand,
+        brands, addBrand, deleteBrand, updateBrand,
         creativeTypes, addCreativeType, deleteCreativeType,
         scopes, addScope, deleteScope,
-        seedSocialMediaData
     } = useTaskContext();
 
     const { role } = useTaskContext();
-    const isAdmin = true;
     const isManager = role === 'Manager';
 
     const [newBrand, setNewBrand] = useState('');
+    const [editingBrand, setEditingBrand] = useState<string | null>(null);
+    const [editName, setEditName] = useState('');
+    const startEdit = (id: string, name: string) => { setEditingBrand(id); setEditName(name); };
+    const saveEdit = async () => {
+        if (editingBrand && editName.trim()) await updateBrand(editingBrand, editName);
+        setEditingBrand(null);
+    };
     const [newType, setNewType] = useState('');
     const [newScope, setNewScope] = useState('');
 
@@ -43,18 +47,6 @@ export const Categories = () => {
             setNewScope('');
         }
     };
-
-    const handleSeed = async () => {
-        if (!confirm('Are you sure you want to reset and seed the database? This is irreversible.')) return;
-
-        try {
-            await seedSocialMediaData();
-            toast.success('Database seeded successfully!');
-        } catch (error) {
-            toast.error('Failed to seed database.');
-            console.error(error);
-        }
-    }
 
     return (
         <div className="flex flex-col h-screen bg-background-light dark:bg-background-dark text-text-main font-display overflow-hidden">
@@ -116,8 +108,31 @@ export const Categories = () => {
                                                 key={brand.id}
                                                 className="group flex items-center justify-between bg-gray-50 dark:bg-slate-800/30 hover:bg-white dark:hover:bg-slate-800 border border-border-light/50 dark:border-border-dark rounded-xl px-4 py-4 transition-all"
                                             >
-                                                <span className="font-bold text-sm tracking-widest uppercase text-text-main dark:text-text-main-dark">{brand.name}</span>
-                                                {isManager && (
+                                                {editingBrand === brand.id ? (
+                                                    <form onSubmit={(e) => { e.preventDefault(); saveEdit(); }} className="flex flex-1 items-center gap-2">
+                                                        <input
+                                                            autoFocus
+                                                            value={editName}
+                                                            onChange={(e) => setEditName(e.target.value)}
+                                                            onKeyDown={(e) => e.key === 'Escape' && setEditingBrand(null)}
+                                                            aria-label="Brand name"
+                                                            className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-primary rounded-lg px-3 py-1.5 text-sm font-bold text-text-main dark:text-text-main-dark outline-none"
+                                                        />
+                                                        <button type="submit" disabled={!editName.trim()} aria-label="Save name" className="p-1.5 bg-primary text-slate-900 rounded-lg disabled:opacity-50"><span className="material-symbols-outlined text-[18px]">check</span></button>
+                                                        <button type="button" onClick={() => setEditingBrand(null)} aria-label="Cancel" className="p-1.5 text-text-muted hover:bg-gray-200 dark:hover:bg-slate-700 rounded-lg"><span className="material-symbols-outlined text-[18px]">close</span></button>
+                                                    </form>
+                                                ) : (
+                                                    <span className="font-bold text-sm tracking-widest uppercase text-text-main dark:text-text-main-dark">{brand.name}</span>
+                                                )}
+                                                {isManager && editingBrand !== brand.id && (
+                                                    <div className="flex items-center gap-1">
+                                                    <button
+                                                        onClick={() => startEdit(brand.id, brand.name)}
+                                                        aria-label={`Edit ${brand.name}`}
+                                                        className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1.5 hover:bg-primary/20 text-text-muted hover:text-text-main rounded-lg transition-all"
+                                                    >
+                                                        <span className="material-symbols-outlined text-[18px]">edit</span>
+                                                    </button>
                                                     <button
                                                         onClick={() => {
                                                             if (confirm(`Delete brand "${brand.name}"?`)) deleteBrand(brand.id);
@@ -126,6 +141,7 @@ export const Categories = () => {
                                                     >
                                                         <span className="material-symbols-outlined text-[18px]">delete</span>
                                                     </button>
+                                                    </div>
                                                 )}
                                             </motion.div>
                                         ))}
@@ -260,32 +276,6 @@ export const Categories = () => {
                             </div>
                         </motion.section>
                     </div>
-
-                    {isAdmin && (
-                        <motion.section
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: 0.3 }}
-                            className="bg-red-900/10 border border-red-500/20 rounded-3xl p-8 shadow-sm flex flex-col gap-6"
-                        >
-                            <div className="flex items-center gap-3">
-                                <span className="material-symbols-outlined text-red-500 p-2 bg-red-500/10 rounded-xl font-bold">warning</span>
-                                <h2 className="text-2xl font-bold text-red-500">Danger Zone</h2>
-                            </div>
-                            <p className="text-red-500/80 font-semibold">
-                                These actions are destructive and cannot be undone.
-                            </p>
-                            <div className="flex items-center gap-4">
-                                <button
-                                    onClick={handleSeed}
-                                    className="bg-red-500 hover:bg-red-600 disabled:opacity-50 disabled:cursor-not-allowed text-white px-6 py-3 rounded-xl font-bold transition-all shadow-lg shadow-red-500/20 flex items-center justify-center uppercase tracking-widest text-sm gap-2"
-                                >
-                                    <span className="material-symbols-outlined text-[20px]">bolt</span>
-                                    <span>Reset Seed Data</span>
-                                </button>
-                            </div>
-                        </motion.section>
-                    )}
                 </div>
             </main>
         </div>

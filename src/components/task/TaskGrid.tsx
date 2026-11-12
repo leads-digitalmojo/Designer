@@ -5,9 +5,14 @@ import { format, parseISO, isSameDay, isValid } from 'date-fns';
 import { cn } from '../../utils/cn';
 import { TaskColumn } from './TaskColumn';
 import type { Task } from '../../types';
+import { usePointEntries } from '../../utils/counts';
+import { countPoints, r2, DAILY_TARGET, TARGET_LABEL } from '../../utils/points';
+import { OPEN_STATUSES, isSynced, syncedDay } from '../../utils/taskType';
 
 export const TaskGrid = () => {
-    const { tasks, activeDesignerId, registerScrollContainer, filters, lastAddedTaskId, isLoading, isSyncing } = useTaskContext();
+    const { tasks, allTasks, activeDesignerId, registerScrollContainer, filters, lastAddedTaskId, isLoading, isSyncing } = useTaskContext();
+
+    const counts = usePointEntries();
 
     // Determine which dates to display based on filter
     const displayDates = useMemo(() => {
@@ -20,7 +25,7 @@ export const TaskGrid = () => {
             if (startStr && endStr) {
                 // Return all dates in interval using simple day increment loop
                 const dates: string[] = [];
-                let curr = parseISO(startStr);
+                const curr = parseISO(startStr);
                 const last = parseISO(endStr);
 
                 if (isValid(curr) && isValid(last) && curr <= last) {
@@ -37,16 +42,11 @@ export const TaskGrid = () => {
 
     // Default to today, or find today in displayed dates if possible
     const today = new Date();
-    const [selectedDateStr, setSelectedDateStr] = useState<string>(
+    const [pickedDateStr, setSelectedDateStr] = useState<string>(
         displayDates.find(d => isSameDay(parseISO(d), today)) || displayDates[0]
     );
-
-    // Update selected date if display dates change significantly (e.g. filter change)
-    useEffect(() => {
-        if (!displayDates.includes(selectedDateStr)) {
-            setSelectedDateStr(displayDates[0]);
-        }
-    }, [displayDates, selectedDateStr]);
+    // If the shown dates change (a filter), fall back to the first one
+    const selectedDateStr = displayDates.includes(pickedDateStr) ? pickedDateStr : displayDates[0];
 
 
     const [isAddingTo, setIsAddingTo] = useState<string | null>(null);
@@ -85,8 +85,33 @@ export const TaskGrid = () => {
         return result;
     }, [tasks, activeDesignerId, filters.status, filters.dateRange]);
 
+    // Unfinished work from earlier days is repeated on today's column (oldest first) so nothing is forgotten.
+    // The original stays on its assigned date too; the card is the same task, shown again.
+    const carriedForward = useMemo(() => {
+        const todayStr = format(new Date(), 'yyyy-MM-dd');
+        return allTasks
+            .filter(t => t.designerId === activeDesignerId && t.date < todayStr && OPEN_STATUSES.includes(t.status))
+            .sort((a, b) => a.date.localeCompare(b.date));
+    }, [allTasks, activeDesignerId]);
+
+    // Tasks finished after their assigned day are also shown on the day they were done (blue / green, "done N days late").
+    // On their assigned day they stay red and pending.
+    const doneLate = useMemo(() => {
+        const result: Record<string, Task[]> = {};
+        allTasks.forEach(t => {
+            if (t.designerId !== activeDesignerId || !isSynced(t)) return;
+            const d = syncedDay(t);
+            if (d <= t.date) return;
+            if (filters.status.length > 0 && !filters.status.includes(t.status)) return;
+            if (filters.dateRange.start && filters.dateRange.end && (d < filters.dateRange.start || d > filters.dateRange.end)) return;
+            (result[d] ??= []).push(t);
+        });
+        return result;
+    }, [allTasks, activeDesignerId, filters.status, filters.dateRange]);
+
     const getTasksForDate = (dateStr: string) => {
-        return groupedTasks[dateStr] || [];
+        const own = [...(groupedTasks[dateStr] || []), ...(doneLate[dateStr] || [])];
+        return dateStr === format(new Date(), 'yyyy-MM-dd') ? [...carriedForward, ...own] : own;
     };
 
     if (isLoading) {
@@ -120,6 +145,10 @@ export const TaskGrid = () => {
                                     const date = parseISO(dateStr);
                                     const isToday = isSameDay(date, today);
                                     const isSelected = dateStr === selectedDateStr;
+                                    // points the active designer logged that day (only for days that have happened)
+                                    const dayCounts = counts.filter(c => c.designerId === activeDesignerId && c.date === dateStr);
+                                    const dayPts = dateStr <= format(today, 'yyyy-MM-dd') && (date.getDay() % 6 !== 0 || dayCounts.length > 0)
+                                        ? r2(dayCounts.reduce((a, c) => a + countPoints(c), 0)) : null;
 
                                     return (
                                         <th
@@ -127,7 +156,7 @@ export const TaskGrid = () => {
                                             scope="col"
                                             id={isToday ? 'column-today' : undefined}
                                             onClick={() => setSelectedDateStr(dateStr)}
-                                            className="sticky top-0 z-10 text-left align-bottom p-0 w-[320px] cursor-pointer bg-background-light dark:bg-background-dark group/header transition-colors"
+                                            className="sticky top-0 z-20 text-left align-bottom p-0 w-[320px] cursor-pointer bg-background-light dark:bg-background-dark group/header transition-colors"
                                         >
                                             <div className={cn(
                                                 "w-full h-full pb-4 transition-colors",
@@ -135,22 +164,24 @@ export const TaskGrid = () => {
                                                 isSelected ? "bg-background-light dark:bg-background-dark" : "bg-background-light dark:bg-background-dark"
                                             )}>
                                                 <div className={cn(
-                                                    "h-full rounded-t-xl border-x border-t transition-colors",
-                                                    isSelected ? "bg-surface-light dark:bg-surface-dark border-primary/20" : "border-transparent hover:bg-surface-light/20 dark:hover:bg-surface-dark/20"
+                                                    "rounded-xl border bg-surface-light dark:bg-surface-dark px-4 py-3 flex items-center justify-between gap-2 shadow-sm transition-colors",
+                                                    isToday ? "border-t-4 border-t-primary border-border-light dark:border-border-dark" : isSelected ? "border-primary/50" : "border-border-light dark:border-border-dark hover:border-primary/30"
                                                 )}>
-                                                    <div className={cn(
-                                                        "flex flex-col border-l-4 pl-3 py-1 transition-colors",
-                                                        isSelected ? "border-primary" : "border-transparent group-hover/header:border-primary/30"
-                                                    )}>
-                                                        <span className={cn(
-                                                            "text-xs uppercase font-bold tracking-widest flex items-center gap-1",
-                                                            isSelected ? "text-slate-950 dark:text-white" : "text-slate-500 dark:text-slate-400"
-                                                        )}>
+                                                    <div className="flex flex-col">
+                                                        <span className="text-xs uppercase font-bold tracking-widest flex items-center gap-2 text-text-muted dark:text-text-muted-dark">
                                                             {format(date, 'EEEE')}
-                                                            {isToday && <span className={cn("text-slate-950 text-[10px] px-1.5 rounded-sm ml-1 transition-colors font-bold", isSelected ? "bg-primary" : "bg-slate-200 dark:bg-slate-700 text-slate-500")}>Today</span>}
+                                                            {isToday && <span className="bg-primary text-slate-900 text-[10px] px-1.5 py-0.5 rounded font-bold">TODAY</span>}
                                                         </span>
-                                                        <span className={cn("text-lg font-bold transition-colors", isSelected ? "text-slate-950 dark:text-white" : "text-slate-500 dark:text-slate-400")}>{format(date, 'MMM d')}</span>
+                                                        <span className="text-xl font-bold text-text-main dark:text-text-main-dark">{format(date, 'MMM d')}</span>
                                                     </div>
+                                                    {dayPts !== null && (
+                                                        <div className="text-right">
+                                                            <div className={cn('text-sm font-bold', dayPts >= DAILY_TARGET ? 'text-green-700 dark:text-green-400' : 'text-red-600')}>
+                                                                {dayPts}<span className="font-medium text-text-muted"> / {TARGET_LABEL}</span>
+                                                            </div>
+                                                            <div className="text-[11px] text-text-muted">hrs logged</div>
+                                                        </div>
+                                                    )}
                                                 </div>
                                             </div>
                                         </th>

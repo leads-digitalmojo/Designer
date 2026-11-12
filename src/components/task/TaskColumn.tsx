@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
+import { ScopeToggle } from '../common/ScopeToggle';
+import { BrandSelect } from '../common/BrandSelect';
+import React, { useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useTaskContext } from '../../context/TaskContext';
 import { TaskCard } from './TaskCard';
 import { cn } from '../../utils/cn';
-import { isPast, endOfDay, parseISO } from 'date-fns';
+import { isPast, endOfDay, parseISO, differenceInCalendarDays } from 'date-fns';
 import type { Task } from '../../types';
-import { ASSIGNERS } from '../../constants/assigners';
+import { titleFor, isSynced, syncedDay } from '../../utils/taskType';
 
 interface TaskColumnProps {
     dateStr: string;
@@ -24,13 +27,31 @@ export const TaskColumn = ({
     isAddingTo,
     setIsAddingTo,
 }: TaskColumnProps) => {
-    const { tasks, role, updateTask, addTask, activeDesignerId, brands, creativeTypes, scopes } = useTaskContext();
-    const [inlineAssignedBy, setInlineAssignedBy] = useState(ASSIGNERS[0]);
-    const [inlineTitle, setInlineTitle] = useState('');
+    const { tasks, role, updateTask, addTask, activeDesignerId, creativeTypes, scopes, user } = useTaskContext();
+    // account managers who signed in with a name outside the fixed list are added to the dropdown
+    // whoever is signed in is the one assigning the task
+    const assignedByName = user?.name || '';
     const [inlineDesc, setInlineDesc] = useState('');
     const [inlineBrand, setInlineBrand] = useState('');
     const [inlineCreativeType, setInlineCreativeType] = useState('');
-    const [inlineScope, setInlineScope] = useState('');
+    const defaultScope = scopes.find(s => s.name === 'Social Media')?.name ?? scopes[0]?.name ?? '';
+    const [inlineScope, setInlineScope] = useState(defaultScope);
+    const [inlinePriority, setInlinePriority] = useState(false);
+    const titleValue = titleFor(inlineBrand, inlineCreativeType);
+
+    // The add-task form floats beside the Add Task button (right side; left if no room).
+    const FORM_W = 420, FORM_H = 640;
+    const wrapRef = useRef<HTMLDivElement>(null);
+    const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+    // the spot is measured when the button is clicked
+    const openForm = () => {
+        if (wrapRef.current) {
+            const r = wrapRef.current.getBoundingClientRect();
+            const left = r.right + 12 + FORM_W <= window.innerWidth ? r.right + 12 : Math.max(8, r.left - FORM_W - 12);
+            setPos({ top: Math.max(16, Math.min(r.top, window.innerHeight - FORM_H - 16)), left });
+        }
+        setIsAddingTo(dateStr);
+    };
 
     const date = parseISO(dateStr);
     const isPastDate = isPast(endOfDay(date));
@@ -61,11 +82,11 @@ export const TaskColumn = ({
     };
 
     const handleInlineSubmit = () => {
-        if (!inlineTitle.trim()) return;
+        if (!titleValue.trim()) return;
 
         const newTask: Task = {
-            id: `t${Date.now()}`,
-            title: inlineTitle.trim(),
+            id: '', // the real id is assigned when the task is saved
+            title: titleValue.trim(),
             description: inlineDesc.trim(),
             link: '',
             status: 'Pending',
@@ -74,7 +95,8 @@ export const TaskColumn = ({
             brand: inlineBrand,
             creativeType: inlineCreativeType,
             scope: inlineScope,
-            assignedBy: inlineAssignedBy,
+            ...(inlinePriority && { priority: true }),
+            assignedBy: assignedByName,
             assignedByAvatar: null,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString()
@@ -86,19 +108,15 @@ export const TaskColumn = ({
 
     const resetInlineForm = () => {
         setIsAddingTo(null);
-        setInlineTitle('');
         setInlineDesc('');
-        setInlineAssignedBy(ASSIGNERS[0]);
         setInlineBrand('');
         setInlineCreativeType('');
-        setInlineScope('');
+        setInlineScope(defaultScope);
+        setInlinePriority(false);
     };
 
-    const onTitleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            document.getElementById(`inline-desc-${dateStr}`)?.focus();
-        } else if (e.key === 'Escape') {
+    const confirmCancelInline = () => {
+        if (window.confirm('Cancel creating this task? Your changes will be discarded.')) {
             resetInlineForm();
         }
     };
@@ -108,7 +126,7 @@ export const TaskColumn = ({
             e.preventDefault();
             handleInlineSubmit();
         } else if (e.key === 'Escape') {
-            resetInlineForm();
+            confirmCancelInline();
         }
     };
 
@@ -132,7 +150,12 @@ export const TaskColumn = ({
                             onDragStart={(e) => handleDragStart(e, task.id)}
                             className="cursor-grab active:cursor-grabbing"
                         >
-                            <TaskCard task={task} />
+                            <TaskCard
+                                task={task}
+                                carried={task.date < dateStr && !isSynced(task)}
+                                lateDays={task.date < dateStr && isSynced(task) ? differenceInCalendarDays(parseISO(dateStr), parseISO(task.date)) : 0}
+                                ghost={task.date === dateStr && isSynced(task) && syncedDay(task) > task.date}
+                            />
                         </div>
                     ))
                 ) : (
@@ -141,63 +164,36 @@ export const TaskColumn = ({
                     </div>
                 )}
                 {canAdd && (
-                    <div className="mt-2 group/add">
-                        {isAddingTo === dateStr ? (
-                            <div className="bg-surface-light dark:bg-surface-dark border border-primary/50 rounded-xl p-4 shadow-2xl space-y-3 animate-in fade-in zoom-in-95 duration-200 transition-colors">
-                                <input
-                                    autoFocus
-                                    type="text"
-                                    placeholder="Task Title"
-                                    className="w-full text-sm font-bold text-slate-950 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 outline-none bg-transparent"
-                                    id={`inline-title-${dateStr}`}
-                                    value={inlineTitle}
-                                    onChange={(e) => setInlineTitle(e.target.value)}
-                                    onKeyDown={onTitleKeyDown}
-                                />
-                                <textarea
-                                    rows={2}
-                                    placeholder="Add description..."
-                                    className="w-full text-xs text-slate-950 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 outline-none resize-none bg-gray-50 dark:bg-slate-800/50 rounded-lg p-2.5 transition-colors"
-                                    id={`inline-desc-${dateStr}`}
-                                    value={inlineDesc}
-                                    onChange={(e) => setInlineDesc(e.target.value)}
-                                    onKeyDown={onDescKeyDown}
-                                ></textarea>
+                    <div className="mt-2 group/add" ref={wrapRef}>
 
-                                <div className="space-y-3 pt-1 border-t border-border-light dark:border-border-dark">
-                                    <div className="flex items-center gap-3">
-                                        <label className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-tighter w-20">Assigner</label>
-                                        <select
-                                            value={inlineAssignedBy}
-                                            onChange={(e) => setInlineAssignedBy(e.target.value)}
-                                            className="flex-1 text-[11px] font-bold text-slate-950 dark:text-white bg-gray-50 dark:bg-slate-800 border border-border-light dark:border-border-dark rounded-md px-2 py-1.5 outline-none focus:border-primary cursor-pointer transition-colors"
-                                        >
-                                            {ASSIGNERS.map(name => (
-                                                <option key={name} value={name}>{name}</option>
-                                            ))}
-                                        </select>
-                                    </div>
+                            <button
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    openForm();
+                                }}
+                                className="w-full py-3 border-2 border-dashed border-border-light dark:border-border-dark/30 rounded-xl text-slate-500 dark:text-slate-400 hover:text-slate-950 dark:hover:text-white hover:border-primary hover:bg-primary/10 focus-visible:text-slate-950 dark:focus-visible:text-white transition-all text-[11px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 group/btn"
+                            >
+                                <span className="text-xl transition-transform group-hover/btn:scale-125">+</span>
+                                Add Task
+                            </button>
+                        {isAddingTo === dateStr && pos && createPortal(
+                            <>
+                            <div className="fixed inset-0 z-40 bg-slate-900/40" aria-hidden="true" />
+                            <div style={{ position: 'fixed', top: pos.top, left: pos.left, width: FORM_W }} className="z-50 max-h-[calc(100vh-32px)] overflow-y-auto rounded-xl shadow-[0_24px_60px_rgba(15,23,42,0.45)]">
 
-                                    <div className="grid grid-cols-2 gap-3">
-                                        <div className="space-y-1">
-                                            <label className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-tighter">Brand</label>
-                                            <select
-                                                value={inlineBrand}
-                                                onChange={(e) => setInlineBrand(e.target.value)}
-                                                className="w-full text-[11px] font-bold text-slate-950 dark:text-white bg-gray-50 dark:bg-slate-800 border border-border-light dark:border-border-dark rounded-md px-2 py-1.5 outline-none focus:border-primary cursor-pointer transition-colors"
-                                            >
-                                                <option value="">None</option>
-                                                {brands.map(b => (
-                                                    <option key={b.id} value={b.name}>{b.name}</option>
-                                                ))}
-                                            </select>
+                            <div className="bg-surface-light dark:bg-surface-dark border-2 border-primary rounded-xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-200 transition-colors">
+                                <div className="space-y-5">
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-1.5">
+                                            <label className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-tight">Brand</label>
+                                            <BrandSelect value={inlineBrand} onChange={setInlineBrand} className="w-full text-sm font-bold text-slate-950 dark:text-white bg-gray-50 dark:bg-slate-800 border border-border-light dark:border-border-dark rounded-md px-3 py-2.5 outline-none focus:border-primary cursor-pointer transition-colors" />
                                         </div>
-                                        <div className="space-y-1">
-                                            <label className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-tighter">Type</label>
+                                        <div className="space-y-1.5">
+                                            <label className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-tight">Type</label>
                                             <select
                                                 value={inlineCreativeType}
                                                 onChange={(e) => setInlineCreativeType(e.target.value)}
-                                                className="w-full text-[11px] font-bold text-slate-950 dark:text-white bg-gray-50 dark:bg-slate-800 border border-border-light dark:border-border-dark rounded-md px-2 py-1.5 outline-none focus:border-primary cursor-pointer transition-colors"
+                                                className="w-full text-sm font-bold text-slate-950 dark:text-white bg-gray-50 dark:bg-slate-800 border border-border-light dark:border-border-dark rounded-md px-3 py-2.5 outline-none focus:border-primary cursor-pointer transition-colors"
                                             >
                                                 <option value="">None</option>
                                                 {creativeTypes.map(t => (
@@ -206,51 +202,58 @@ export const TaskColumn = ({
                                             </select>
                                         </div>
                                     </div>
-
-                                    <div className="space-y-1">
-                                        <label className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-tighter">Scope</label>
-                                        <select
-                                            value={inlineScope}
-                                            onChange={(e) => setInlineScope(e.target.value)}
-                                            className="w-full text-[11px] font-bold text-slate-950 dark:text-white bg-gray-50 dark:bg-slate-800 border border-border-light dark:border-border-dark rounded-md px-2 py-1.5 outline-none focus:border-primary cursor-pointer transition-colors"
-                                        >
-                                            <option value="">None</option>
-                                            {scopes.map(s => (
-                                                <option key={s.id} value={s.name}>{s.name}</option>
-                                            ))}
-                                        </select>
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-tight">Scope</label>
+                                        <ScopeToggle compact value={inlineScope} onChange={setInlineScope} options={scopes.map(s => s.name)} />
                                     </div>
+                                    <label className="flex items-center gap-2 text-xs font-black uppercase tracking-tight text-red-600 cursor-pointer">
+                                        <input type="checkbox" checked={inlinePriority} onChange={e => setInlinePriority(e.target.checked)} className="size-4 accent-red-600" />
+                                        Priority (turns the task red)
+                                    </label>
+                                </div>
+                                <div className="text-lg font-bold text-slate-950 dark:text-white">
+                                    {titleValue || <span className="text-gray-400 dark:text-gray-500">Select a brand and type</span>}
+                                </div>
+                                <textarea
+                                    rows={5}
+                                    placeholder="Add description..."
+                                    className="w-full text-sm text-slate-950 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 outline-none resize-none bg-gray-50 dark:bg-slate-800/50 rounded-lg p-3.5 transition-colors"
+                                    id={`inline-desc-${dateStr}`}
+                                    value={inlineDesc}
+                                    onChange={(e) => setInlineDesc(e.target.value)}
+                                    onKeyDown={onDescKeyDown}
+                                ></textarea>
+
+                                <div className="space-y-5 pt-4 border-t border-border-light dark:border-border-dark">
+                                    <div className="flex items-center gap-3">
+                                        <label className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-tight w-20">Assigner</label>
+                                        <div className="flex-1 text-[11px] font-bold text-slate-950 dark:text-white bg-gray-50 dark:bg-slate-800 border border-border-light dark:border-border-dark rounded-md px-2 py-1.5 truncate">{assignedByName}</div>
+                                    </div>
+
                                 </div>
 
-                                <div className="flex gap-2 pt-2">
+                                <div className="flex gap-3 pt-3">
                                     <button
                                         onClick={handleInlineSubmit}
-                                        className="flex-1 bg-primary hover:bg-primary-hover text-slate-950 text-xs font-black uppercase tracking-widest py-2.5 rounded-lg transition-all shadow-lg active:scale-95"
+                                        className="flex-1 bg-primary hover:bg-primary-hover text-slate-950 text-sm font-black uppercase tracking-widest py-3.5 rounded-lg transition-all shadow-lg active:scale-95"
                                     >
                                         Create Task
                                     </button>
                                     <button
                                         onClick={(e) => {
                                             e.stopPropagation();
-                                            setIsAddingTo(null);
+                                            confirmCancelInline();
                                         }}
-                                        className="px-4 text-slate-500 hover:text-red-500 text-[10px] font-bold uppercase tracking-widest transition-colors"
+                                        className="px-5 text-slate-500 hover:text-red-500 text-xs font-bold uppercase tracking-widest transition-colors"
                                     >
                                         Cancel
                                     </button>
                                 </div>
                             </div>
-                        ) : (
-                            <button
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    setIsAddingTo(dateStr);
-                                }}
-                                className="w-full py-3 border-2 border-dashed border-border-light dark:border-border-dark/30 rounded-xl text-slate-400 hover:text-primary hover:border-primary/50 hover:bg-primary/5 transition-all text-[11px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 group/btn"
-                            >
-                                <span className="text-xl transition-transform group-hover/btn:scale-125">+</span>
-                                Add Task
-                            </button>
+
+                            </div>
+                            </>,
+                            document.body
                         )}
                     </div>
                 )}

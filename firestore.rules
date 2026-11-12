@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function mail() { return request.auth.token.email.lower(); }
+    // The main admin is fixed here; other admins are documents in /admins/{email}
+    // Admin powers need a CONFIRMED email: anyone can register a password account with any address (such as the admin's),
+    // but only the real owner can confirm it. Google accounts are always confirmed.
+    function isAdmin() {
+      return signedIn() && request.auth.token.email_verified == true && (
+        mail() == 'abiram@digitalmojo.in' ||
+        exists(/databases/$(database)/documents/admins/$(mail()))
+      );
+    }
+    // Optional: only let company accounts in. Uncomment and add `&& inCompany()` to signedIn() if everyone has one.
+    // function inCompany() { return mail().matches('.*@digitalmojo[.]in'); }
+
+    // Only admins manage who the admins and designers are.
+    match /admins/{email}     { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /designers/{id}     { allow read: if signedIn(); allow write: if isAdmin(); }
+    // Scope targets per brand: everyone can see them, only admins set them.
+    match /quotas/{id}        { allow read: if signedIn(); allow write: if isAdmin(); }
+
+    // Everyone saves their own role choice, nobody else's.
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Day-to-day data: any signed-in person. Nothing is readable without signing in.
+    match /{coll}/{id} {
+      allow read, write: if signedIn() && coll in ['tasks', 'counts', 'brands', 'scopes', 'creativeTypes'];
+    }
+
+    // one settings document: records whether the default scopes/types were saved
+    match /settings/{id} {
+      allow read, write: if signedIn();
+    }
+  }
+}

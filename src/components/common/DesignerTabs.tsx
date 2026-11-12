@@ -3,7 +3,7 @@ import { useTaskContext } from '../../context/TaskContext';
 import { cn } from '../../utils/cn';
 
 export const DesignerTabs = () => {
-    const { designers, activeDesignerId, setActiveDesignerId, setAddDesignerOpen } = useTaskContext();
+    const { designers, activeDesignerId, setActiveDesignerId, setAddDesignerOpen, isAdmin } = useTaskContext();
 
     return (
         <div className="flex-none bg-background-light dark:bg-background-dark pt-4 px-6 border-b border-border-light dark:border-border-dark transition-colors">
@@ -29,6 +29,7 @@ export const DesignerTabs = () => {
                     );
                 })}
 
+                {isAdmin && (
                 <button
                     onClick={() => setAddDesignerOpen(true)}
                     className="group flex flex-col items-center justify-center border-b-[3px] border-transparent hover:border-border-light dark:hover:border-border-dark pb-3 min-w-[120px] cursor-pointer transition-colors"
@@ -38,6 +39,7 @@ export const DesignerTabs = () => {
                         <span className="text-sm font-bold uppercase tracking-widest">Add Member</span>
                     </div>
                 </button>
+                )}
             </div>
         </div>
     );

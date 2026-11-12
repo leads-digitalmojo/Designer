@@ -4,6 +4,9 @@ import { DesignerBoard } from './pages/DesignerBoard';
 import { Dashboard } from './pages/Dashboard';
 import { ScopeDashboard } from './pages/ScopeDashboard';
 import { Categories } from './pages/Categories';
+import { DailyLog } from './pages/DailyLog';
+import { Team } from './pages/Team';
+import { AuthGate } from './pages/Login';
 import { Toaster } from 'react-hot-toast';
 import { ThemeProvider } from './context/ThemeContext';
 
@@ -12,6 +15,7 @@ function App() {
       <ThemeProvider>
         <TaskProvider>
           <BrowserRouter>
+            <AuthGate>
             <Routes>
               <Route path="/" element={
                 <DesignerBoard />
@@ -22,11 +26,18 @@ function App() {
               <Route path="/scope" element={
                 <ScopeDashboard />
               } />
+              <Route path="/team" element={
+                <Team />
+              } />
+              <Route path="/log" element={
+                <DailyLog />
+              } />
               <Route path="/categories" element={
                 <Categories />
               } />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </AuthGate>
           </BrowserRouter>
           <Toaster
             position="bottom-right"
