@@ -8,7 +8,6 @@ import { TaskFilterPanel } from './TaskFilterPanel';
 import { useNavigate } from 'react-router-dom';
 import { format, addWeeks, startOfWeek, parseISO, addDays } from 'date-fns';
 import { usePointEntries } from '../../utils/counts';
-import type { Task } from '../../types';
 import { countPoints, r2, DAILY_TARGET } from '../../utils/points';
 
 export const TaskToolbar = () => {

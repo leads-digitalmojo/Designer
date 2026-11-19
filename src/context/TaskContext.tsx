@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useRef, useEffect, useMemo, useCallback, type ReactNode } from 'react';
 import type { Task, Designer, Role, Status, FilterState, Brand, CreativeType, Scope, BrandQuota, AppUser, GoogleUser, RoleProfile, AdminEntry } from '../types';
-import { SUPER_ADMIN_EMAIL } from '../constants/admin';
+import { SUPER_ADMIN_EMAIL, isCompanyEmail } from '../constants/admin';
 import { designers as initialDesigners, getCurrentWeekDays, initialCreativeTypes, initialScopes } from '../services/mockData';
 import { sortTypes } from '../utils/points';
 
@@ -38,6 +38,8 @@ interface TaskContextType {
     isAdmin: boolean;
     managers: string[];
     adminNeedsConfirm: boolean;
+    /** Why a signed-in person is kept out of the app (null = allowed). The database refuses them too (firestore.rules). */
+    accessBlocked: 'domain' | 'unverified' | null;
     admins: AdminEntry[];
     allDesigners: Designer[];
     addAdmin: (email: string) => Promise<void>;
@@ -125,7 +127,9 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
         setGoogleUser(u ? { uid: u.uid, name: u.displayName || u.email || 'User', email: u.email || undefined, photo: u.photoURL || undefined, verified: u.emailVerified } : null);
         setAuthReady(true);
     }), []);
-    const googleUid = googleUser?.uid;
+    // Only verified company accounts get any data; for everyone else no listener is started (the rules would refuse them anyway)
+    const accessBlocked: 'domain' | 'unverified' | null = !googleUser ? null : !isCompanyEmail(googleUser.email) ? 'domain' : !googleUser.verified ? 'unverified' : null;
+    const googleUid = googleUser && !accessBlocked ? googleUser.uid : undefined;
 
     // Admins and designers live in Firestore. Nothing is loaded until someone has signed in.
     const [admins, setAdmins] = useState<AdminEntry[] | null>(null);
@@ -484,6 +488,7 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
         isAdmin,
         managers,
         adminNeedsConfirm,
+        accessBlocked,
         admins: admins ?? [],
         allDesigners,
         addAdmin,
@@ -547,7 +552,7 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
         filteredTasks, designers, activeDesignerId, role, brands, creativeTypes,
         scopes, quotas, selectedTask, setActiveDesignerId, isDrawerOpen, isAddTaskOpen,
         newTaskDefaults, isAddDesignerOpen, filters, lastAddedTaskId,
-        viewMode, tasks, isLoading, isSyncing, user, isAdmin, managers, adminNeedsConfirm, admins, allDesigners, addAdmin, removeAdmin, addDesigner, setDesignerActive, googleUser, authLoading, signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, resendVerification, refreshVerification, chooseRole, changeRole, logout,
+        viewMode, tasks, isLoading, isSyncing, user, isAdmin, managers, adminNeedsConfirm, accessBlocked, admins, allDesigners, addAdmin, removeAdmin, addDesigner, setDesignerActive, googleUser, authLoading, signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, resendVerification, refreshVerification, chooseRole, changeRole, logout,
         addTask, updateTaskStatus, updateTask, deleteTask, addBrand,
         deleteBrand, updateBrand, addCreativeType, deleteCreativeType, addScope,
         deleteScope, updateQuota, deleteQuota, addComment,

@@ -2,40 +2,42 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() { return request.auth != null; }
+    function signedIn() { return request.auth != null && request.auth.token.email != null; }
     function mail() { return request.auth.token.email.lower(); }
+    // Only confirmed accounts on the company domain may touch any data. Anyone can register an account with any address,
+    // but only the real owner can confirm it; Google accounts are always confirmed. Keep in step with COMPANY_DOMAIN in src/constants/admin.ts.
+    function member() {
+      return signedIn() && request.auth.token.email_verified == true && mail().matches('.*@digitalmojo[.]in');
+    }
     // The main admin is fixed here; other admins are documents in /admins/{email}
-    // Admin powers need a CONFIRMED email: anyone can register a password account with any address (such as the admin's),
-    // but only the real owner can confirm it. Google accounts are always confirmed.
     function isAdmin() {
-      return signedIn() && request.auth.token.email_verified == true && (
+      return member() && (
         mail() == 'abiram@digitalmojo.in' ||
         exists(/databases/$(database)/documents/admins/$(mail()))
       );
     }
-    // Optional: only let company accounts in. Uncomment and add `&& inCompany()` to signedIn() if everyone has one.
-    // function inCompany() { return mail().matches('.*@digitalmojo[.]in'); }
 
     // Only admins manage who the admins and designers are.
-    match /admins/{email}     { allow read: if signedIn(); allow write: if isAdmin(); }
-    match /designers/{id}     { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /admins/{email}     { allow read: if member(); allow write: if isAdmin(); }
+    match /designers/{id}     { allow read: if member(); allow write: if isAdmin(); }
     // Scope targets per brand: everyone can see them, only admins set them.
-    match /quotas/{id}        { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /quotas/{id}        { allow read: if member(); allow write: if isAdmin(); }
 
     // Everyone saves their own role choice, nobody else's.
     match /users/{uid} {
-      allow read: if signedIn();
-      allow create, update: if signedIn() && request.auth.uid == uid;
+      allow read: if member();
+      allow create, update: if member() && request.auth.uid == uid;
     }
 
-    // Day-to-day data: any signed-in person. Nothing is readable without signing in.
+    // Day-to-day data: any company member. Nothing is readable without signing in.
+    // (Per-role and ownership rules are a separate step; see docs/DESIGNER_IMPROVEMENT_ROADMAP.md P1-1.)
     match /{coll}/{id} {
-      allow read, write: if signedIn() && coll in ['tasks', 'counts', 'brands', 'scopes', 'creativeTypes'];
+      allow read, write: if member() && coll in ['tasks', 'counts', 'brands', 'scopes', 'creativeTypes'];
     }
 
     // one settings document: records whether the default scopes/types were saved
     match /settings/{id} {
-      allow read, write: if signedIn();
+      allow read, write: if member();
     }
   }
 }

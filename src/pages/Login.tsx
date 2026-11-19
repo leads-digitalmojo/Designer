@@ -175,11 +175,43 @@ export const RoleSelect = () => {
     );
 };
 
+/** Shown to a signed-in person who may not use the app: not a company account, or email not confirmed yet. */
+export const AccessBlocked = () => {
+    const { googleUser, accessBlocked, resendVerification, refreshVerification, logout } = useTaskContext();
+    const [busy, setBusy] = useState(false);
+    const run = async (fn: () => Promise<unknown>, ok: string) => {
+        setBusy(true);
+        try { const r = await fn(); if (r === false) toast.error('Not confirmed yet. Click the link in the email first.'); else toast.success(ok); }
+        catch (e) { toast.error(friendly(e)); }
+        finally { setBusy(false); }
+    };
+    return (
+        <div className={shell}>
+            <div className={card}>
+                <Brand subtitle={accessBlocked === 'domain' ? 'This account cannot use the app.' : 'Confirm your email to continue.'} />
+                <p className="text-sm text-text-main dark:text-text-main-dark">
+                    {accessBlocked === 'domain'
+                        ? <>Only company accounts can sign in. <b>{googleUser?.email}</b> is not one. Sign out and use your company Google account.</>
+                        : <>We sent a confirmation link to <b>{googleUser?.email}</b>. Click it, then press "I confirmed".</>}
+                </p>
+                {accessBlocked === 'unverified' && (
+                    <div className="flex gap-3">
+                        <button type="button" disabled={busy} onClick={() => run(resendVerification, 'Link sent')} className="flex-1 rounded-xl border border-border-light dark:border-border-dark px-4 py-3 text-sm font-bold">Resend link</button>
+                        <button type="button" disabled={busy} onClick={() => run(refreshVerification, 'Confirmed')} className="flex-1 bg-primary hover:bg-primary-hover disabled:opacity-60 text-slate-900 font-bold rounded-xl px-4 py-3 text-sm">I confirmed</button>
+                    </div>
+                )}
+                <button type="button" onClick={logout} className="text-xs font-bold uppercase tracking-wider text-text-muted hover:text-red-600 transition-colors">Sign out</button>
+            </div>
+        </div>
+    );
+};
+
 /** Shows the app only to someone who has signed in with Google and picked a role. */
 export const AuthGate = ({ children }: { children: ReactNode }) => {
-    const { user, googleUser, authLoading } = useTaskContext();
+    const { user, googleUser, authLoading, accessBlocked } = useTaskContext();
     if (authLoading) return <div className={shell}><div className="size-10 border-4 border-primary/20 border-t-primary rounded-full animate-spin" role="status" aria-label="Loading" /></div>;
     if (!googleUser) return <Login />;
+    if (accessBlocked) return <AccessBlocked />;
     if (!user) return <RoleSelect />;
     return <>{children}</>;
 };
