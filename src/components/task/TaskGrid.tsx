@@ -65,9 +65,13 @@ export const TaskGrid = () => {
     const groupedTasks = useMemo(() => {
         const result: Record<string, Task[]> = {};
 
+        const todayStr = format(new Date(), 'yyyy-MM-dd');
         tasks.forEach(t => {
             // Designer Filter
             if (t.designerId !== activeDesignerId) return;
+
+            // Unfinished work from an earlier day is shown only on today (see carriedForward), not again on its old day
+            if (t.date < todayStr && OPEN_STATUSES.includes(t.status)) return;
 
             // Status Filter
             if (filters.status.length > 0 && !filters.status.includes(t.status)) return;
@@ -86,7 +90,7 @@ export const TaskGrid = () => {
     }, [tasks, activeDesignerId, filters.status, filters.dateRange]);
 
     // Unfinished work from earlier days is repeated on today's column (oldest first) so nothing is forgotten.
-    // The original stays on its assigned date too; the card is the same task, shown again.
+    // It is not shown on its old day any more (see groupedTasks); its assigned date is kept, so "overdue by N days" stays true.
     const carriedForward = useMemo(() => {
         const todayStr = format(new Date(), 'yyyy-MM-dd');
         return allTasks
