@@ -44,6 +44,12 @@ describe('company members', () => {
         await assertSucceeds(setDoc(doc(db, 'users/sam'), { kind: 'manager' }));
         await assertFails(setDoc(doc(db, 'users/someone-else'), { kind: 'manager' }));
     });
+    it('can also be a confirmed gmail.com account', async () => {
+        const db = as('sam@gmail.com');
+        await assertSucceeds(getDoc(doc(db, 'tasks/t1')));
+        await assertSucceeds(setDoc(doc(db, 'tasks/t2'), { title: 'y' }));
+        await assertFails(setDoc(doc(db, 'designers/d1'), { name: 'x' }));
+    });
     it('cannot touch unknown collections', async () => {
         await assertFails(setDoc(doc(as('sam@digitalmojo.in'), 'secrets/s1'), { a: 1 }));
     });
@@ -70,7 +76,7 @@ describe('outsiders', () => {
         await assertFails(setDoc(doc(db, 'tasks/t3'), { title: 'z' }));
     });
     it('a non-company account is refused everywhere', async () => {
-        const db = as('mallory@gmail.com');
+        const db = as('mallory@outlook.com');
         await assertFails(getDoc(doc(db, 'tasks/t1')));
         await assertFails(setDoc(doc(db, 'tasks/t3'), { title: 'z' }));
         await assertFails(getDoc(doc(db, 'users/x')));
@@ -82,9 +88,14 @@ describe('outsiders', () => {
         await assertFails(getDoc(doc(db, 'tasks/t1')));
         await assertFails(setDoc(doc(db, 'tasks/t3'), { title: 'z' }));
     });
+    it('an unconfirmed gmail address is refused', async () => {
+        await assertFails(getDoc(doc(as('sam@gmail.com', false), 'tasks/t1')));
+    });
     it('a look-alike domain is refused', async () => {
         const db = as('sam@digitalmojo.in.evil.com');
         await assertFails(getDoc(doc(db, 'tasks/t1')));
         await assertFails(getDoc(doc(as('sam@evildigitalmojo.in'), 'tasks/t1')));
+        await assertFails(getDoc(doc(as('sam@gmail.com.evil.com'), 'tasks/t1')));
+        await assertFails(getDoc(doc(as('sam@notgmail.com'), 'tasks/t1')));
     });
 });

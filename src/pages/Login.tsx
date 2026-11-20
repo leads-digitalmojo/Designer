@@ -191,7 +191,7 @@ export const AccessBlocked = () => {
                 <Brand subtitle={accessBlocked === 'domain' ? 'This account cannot use the app.' : 'Confirm your email to continue.'} />
                 <p className="text-sm text-text-main dark:text-text-main-dark">
                     {accessBlocked === 'domain'
-                        ? <>Only company accounts can sign in. <b>{googleUser?.email}</b> is not one. Sign out and use your company Google account.</>
+                        ? <>Only approved accounts (company or Gmail) can sign in. <b>{googleUser?.email}</b> is not one. Sign out and use your company or Gmail account.</>
                         : <>We sent a confirmation link to <b>{googleUser?.email}</b>. Click it, then press "I confirmed".</>}
                 </p>
                 {accessBlocked === 'unverified' && (

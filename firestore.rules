@@ -4,10 +4,10 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null && request.auth.token.email != null; }
     function mail() { return request.auth.token.email.lower(); }
-    // Only confirmed accounts on the company domain may touch any data. Anyone can register an account with any address,
-    // but only the real owner can confirm it; Google accounts are always confirmed. Keep in step with COMPANY_DOMAIN in src/constants/admin.ts.
+    // Only confirmed accounts on the allowed domains may touch any data. Anyone can register an account with any address,
+    // but only the real owner can confirm it; Google accounts are always confirmed. Keep in step with COMPANY_DOMAINS in src/constants/admin.ts.
     function member() {
-      return signedIn() && request.auth.token.email_verified == true && mail().matches('.*@digitalmojo[.]in');
+      return signedIn() && request.auth.token.email_verified == true && mail().matches('.*@(digitalmojo[.]in|gmail[.]com)');
     }
     // The main admin is fixed here; other admins are documents in /admins/{email}
     function isAdmin() {
