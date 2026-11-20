@@ -73,6 +73,9 @@ export const TaskGrid = () => {
             // Unfinished work from an earlier day is shown only on today (see carriedForward), not again on its old day
             if (t.date < todayStr && OPEN_STATUSES.includes(t.status)) return;
 
+            // A task finished after its assigned day is shown only on the day it was finished (see doneLate), not again as a red copy on its assigned day
+            if (isSynced(t) && syncedDay(t) > t.date) return;
+
             // Status Filter
             if (filters.status.length > 0 && !filters.status.includes(t.status)) return;
 

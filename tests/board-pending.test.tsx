@@ -12,6 +12,9 @@ const all: Task[] = [
     t('b', 'PENDING-TODAY', '2026-11-19', 'Pending'),
     t('c', 'REWORK-TUESDAY', '2026-11-17', 'Rework'),
     t('d', 'APPROVED-YESTERDAY', '2026-11-18', 'Approved', { doneAt: '2026-11-18T10:00:00' }),
+    // assigned Tue 17, sent for review Wed 18: a "done late" task
+    t('f', 'DONE-LATE-IN-REVIEW', '2026-11-17', 'Pending Approval', { doneAt: '2026-11-18T10:00:00' }),
+    t('g', 'DONE-LATE-APPROVED', '2026-11-17', 'Approved', { doneAt: '2026-11-19T09:00:00' }),
     t('e', 'PENDING-OTHER-DESIGNER', '2026-11-18', 'Pending', { designerId: 'd2' }),
 ];
 
@@ -50,6 +53,11 @@ describe('board: unfinished work from earlier days', async () => {
     });
     it('still shows a task approved on its own day on that day', () => {
         expect(count(html, 'APPROVED-YESTERDAY')).toBe(1);
+    });
+    it('shows a task finished late once, on the day it was finished, not again on its assigned day', () => {
+        expect(count(html, 'DONE-LATE-IN-REVIEW')).toBe(1);
+        expect(count(html, 'DONE-LATE-APPROVED')).toBe(1);
+        expect(html).toMatch(/Done 1 day late/i);
     });
     it("does not show another designer's task", () => {
         expect(count(html, 'PENDING-OTHER-DESIGNER')).toBe(0);
