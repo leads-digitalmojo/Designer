@@ -4,6 +4,8 @@
 
 **Evidence standard:** **Verified** = read in source or output of a command I ran. **Inferred** = reasoned from code but not executed. **Not verified** = needs the live Firebase project, a browser or a device. **Recommendation** = my opinion. No scores are given because I did not measure anything that would justify a number.
 
+> **Update 2026-11-20:** this report describes commit `a1f1946`. Several items have since changed (build fixed, tests added, access gate added then widened to Gmail, duplicate-task bug fixed, cache headers fixed). See [DESIGNER_REAUDIT_2026-11-20.md](DESIGNER_REAUDIT_2026-11-20.md) for the current state.
+
 > Repository note: the prompt cites `github.com/leads-digitalmojo/Designer`; the local checkout's remote is `github.com/mota-abiram/Designer`. I audited the local checkout and did not access GitHub.
 
 Detail documents: [Overview](DESIGNER_PROJECT_OVERVIEW.md) · [Architecture](DESIGNER_ARCHITECTURE_AUDIT.md) · [Functional](DESIGNER_FUNCTIONAL_AUDIT.md) · [UI/UX](DESIGNER_UI_UX_AUDIT.md) · [Security](DESIGNER_SECURITY_AUDIT.md) · [Database](DESIGNER_DATABASE_AUDIT.md) · [Performance](DESIGNER_PERFORMANCE_AUDIT.md) · [Code quality](DESIGNER_CODE_QUALITY_AUDIT.md) · [Deployment](DESIGNER_DEPLOYMENT_AUDIT.md) · [Roadmap](DESIGNER_IMPROVEMENT_ROADMAP.md)
