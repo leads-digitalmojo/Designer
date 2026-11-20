@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useRef, useEffect, useMemo, useCallback, type ReactNode } from 'react';
 import type { Task, Designer, Role, Status, FilterState, Brand, CreativeType, Scope, BrandQuota, AppUser, GoogleUser, RoleProfile, AdminEntry } from '../types';
 import { SUPER_ADMIN_EMAIL, isCompanyEmail } from '../constants/admin';
-import { designers as initialDesigners, getCurrentWeekDays, initialCreativeTypes, initialScopes } from '../services/mockData';
+import { designers as initialDesigners, getUpcomingDays, initialCreativeTypes, initialScopes } from '../services/mockData';
 import { sortTypes } from '../utils/points';
 
 const uid = () => Math.random().toString(36).slice(2, 11);
@@ -465,9 +465,9 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
     }, []);
 
     const filteredTasks = useMemo(() => {
-        const week = getCurrentWeekDays();
-        const start = filters.dateRange.start || week[0];
-        const end = filters.dateRange.end || week[week.length - 1];
+        const days = getUpcomingDays();
+        const start = filters.dateRange.start || days[0];
+        const end = filters.dateRange.end || days[days.length - 1];
         return tasks.filter(task => {
             if (task.date < start || task.date > end) return false;
             const matchesStatus = filters.status.length === 0 || filters.status.includes(task.status);

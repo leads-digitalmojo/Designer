@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useTaskContext } from '../../context/TaskContext';
-import { getCurrentWeekDays } from '../../services/mockData';
+import { getUpcomingDays } from '../../services/mockData';
 import { format, parseISO, isSameDay, isValid } from 'date-fns';
 import { cn } from '../../utils/cn';
 import { TaskColumn } from './TaskColumn';
@@ -37,7 +37,7 @@ export const TaskGrid = () => {
                 }
             }
         }
-        return getCurrentWeekDays();
+        return getUpcomingDays();
     }, [filters.dateRange]);
 
     // Default to today, or find today in displayed dates if possible

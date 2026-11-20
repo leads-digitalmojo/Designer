@@ -6,9 +6,10 @@ import { auth } from '../../firebase';
 import { useTaskContext } from '../../context/TaskContext';
 import { TaskFilterPanel } from './TaskFilterPanel';
 import { useNavigate } from 'react-router-dom';
-import { format, addWeeks, startOfWeek, parseISO, addDays } from 'date-fns';
+import { format, startOfWeek, parseISO, addDays } from 'date-fns';
 import { usePointEntries } from '../../utils/counts';
 import { countPoints, r2, DAILY_TARGET } from '../../utils/points';
+import { getUpcomingDays } from '../../services/mockData';
 
 export const TaskToolbar = () => {
     const { scrollByAmount, filters, setFilters, viewMode, setViewMode, activeDesignerId, addTask, designers, creativeTypes, brands, scopes } = useTaskContext();
@@ -106,13 +107,11 @@ export const TaskToolbar = () => {
 
     const activeFilterCount = filters.status.length + (filters.dateRange.start ? 1 : 0);
 
+    // The board starts at today. The arrows move the shown days forward or back by one screen (6 days) on request.
     const handleWeekChange = (direction: 'prev' | 'next') => {
-        // Default to current week's Monday if no start date is set
-        const currentStartStr = filters.dateRange.start || format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd');
-        const currentStart = parseISO(currentStartStr);
-
-        const newStart = direction === 'next' ? addWeeks(currentStart, 1) : addWeeks(currentStart, -1);
-        const newEnd = addDays(newStart, 5); // Mon + 5 days = Saturday
+        const currentStart = parseISO(filters.dateRange.start || format(new Date(), 'yyyy-MM-dd'));
+        const newStart = addDays(currentStart, direction === 'next' ? 6 : -6);
+        const newEnd = addDays(newStart, 5);
 
         setFilters({
             ...filters,
@@ -123,6 +122,8 @@ export const TaskToolbar = () => {
         });
     };
 
+    // the days the board is showing (today onwards unless the arrows or the filter moved it)
+    const shownDays = filters.dateRange.start && filters.dateRange.end ? [filters.dateRange.start, filters.dateRange.end] : getUpcomingDays();
     // the Mon-Fri week being shown, and what the active designer has logged in it
     const weekStart = parseISO(filters.dateRange.start || format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd'));
     const weekStartStr = format(weekStart, 'yyyy-MM-dd'), weekEndStr = format(addDays(weekStart, 6), 'yyyy-MM-dd');
@@ -180,17 +181,17 @@ export const TaskToolbar = () => {
                     <button
                         onClick={() => handleWeekChange('prev')}
                         className="p-1 rounded transition-colors text-slate-900 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800"
-                        title="Previous Week"
+                        title="Previous days"
                     >
                         <span className="material-symbols-outlined text-[20px] font-bold">chevron_left</span>
                     </button>
                     <div className="px-3 flex items-center justify-center border-l border-r border-border-light dark:border-border-dark mx-1">
-                        <span className="text-xs font-bold text-slate-900 dark:text-slate-200 whitespace-nowrap">{format(weekStart, 'MMM d')} – {format(addDays(weekStart, 4), 'MMM d')}</span>
+                        <span className="text-xs font-bold text-slate-900 dark:text-slate-200 whitespace-nowrap">{format(parseISO(shownDays[0]), 'MMM d')} – {format(parseISO(shownDays[shownDays.length - 1]), 'MMM d')}</span>
                     </div>
                     <button
                         onClick={() => handleWeekChange('next')}
                         className="p-1 rounded transition-colors text-slate-900 dark:text-slate-200 hover:text-slate-950 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-slate-800"
-                        title="Next Week"
+                        title="Next days"
                     >
                         <span className="material-symbols-outlined text-[20px] font-bold">chevron_right</span>
                     </button>

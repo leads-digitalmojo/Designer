@@ -25,5 +25,14 @@ export const getCurrentWeekDays = () => {
     return days;
 };
 
+/** The days the board shows by default: today and the next days (Sundays skipped), never earlier days. */
+export const getUpcomingDays = (count = 6) => {
+    const days: string[] = [];
+    for (let d = new Date(); days.length < count; d = addDays(d, 1)) {
+        if (d.getDay() !== 0) days.push(format(d, 'yyyy-MM-dd'));
+    }
+    return days;
+};
+
 export const initialCreativeTypes = ['Static: Resize Social Media', 'Static: Basic Social Media', 'Video: Resize Mid (30 - 60Secs)', 'Video: Resize Short <30 Secs', 'Static: Conceptual Social Media', 'Video: Resize Long (1  - 3 min)', 'Static: Grid / Swipe post of  - 3', 'Video: Short <15 Secs', 'Video: Short <30 Secs', 'Static: Grid / Swipe post of  - 6', 'Print: Standee / Hoarding / Print', 'Video: Mid (30 - 60 Secs)', 'Video: Long (1  - 3 min)', 'Podcast', 'Podcast Trailer', 'Podcast Teaser', 'Misc /Rework etc'].map((name, i) => ({ id: `c${i}`, name }));
 export const initialScopes = ['Social Media', 'Ads'].map((name, i) => ({ id: `s${i}`, name }));
