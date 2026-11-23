@@ -115,13 +115,13 @@ export const TaskCard = memo(({ task, carried = false, lateDays = 0, ghost = fal
             )}
             {lateDays > 0 && (
                 <div className={cn("flex flex-wrap items-center justify-between gap-x-2 font-bold", status === 'Approved' ? "text-green-700 dark:text-green-300" : "text-blue-700 dark:text-blue-300", isCompact ? "text-[10px]" : "text-xs mb-1")}>
-                    <span>Assigned {format(parseISO(task.date), 'MMM d')}</span>
+                    <span>Assigned {format(parseISO(task.originalDate || task.date), 'MMM d')}</span>
                     <span className="uppercase tracking-wide">Done {lateDays} day{lateDays > 1 ? 's' : ''} late</span>
                 </div>
             )}
             {carried && (
                 <div className={cn("flex flex-wrap items-center justify-between gap-x-2 font-bold text-red-700 dark:text-red-300", isCompact ? "text-[10px]" : "text-xs mb-1")}>
-                    <span>Assigned {format(parseISO(task.date), 'MMM d')}</span>
+                    <span>Assigned {format(parseISO(task.originalDate || task.date), 'MMM d')}</span>
                     <span className="uppercase tracking-wide">{daysLate > 0 ? `Overdue by ${daysLate} day${daysLate > 1 ? 's' : ''}` : 'Due today'}</span>
                 </div>
             )}

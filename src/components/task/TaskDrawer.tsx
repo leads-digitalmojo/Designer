@@ -449,18 +449,32 @@ export const TaskDrawer = () => {
                                         <label className="text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 mb-1 block">Due Date</label>
                                         <div className="mt-1 flex items-center gap-2 px-3 py-2.5 bg-gray-50 dark:bg-slate-800/50 border border-border-light dark:border-border-dark rounded-xl">
                                             <span className="material-symbols-outlined text-slate-900 dark:text-slate-200 text-sm">calendar_today</span>
-                                            {canChangeDate ? (
+                                            <span className="text-slate-950 dark:text-white text-sm font-bold uppercase tracking-widest">{selectedTask.date}</span>
+                                        </div>
+                                    </div>
+                                    {canChangeDate && (
+                                        <div>
+                                            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 mb-1 block">Change Task Date</label>
+                                            <div className="mt-1 flex items-center gap-2 px-3 py-2.5 bg-gray-50 dark:bg-slate-800/50 border border-border-light dark:border-border-dark rounded-xl">
+                                                <span className="material-symbols-outlined text-slate-900 dark:text-slate-200 text-sm">edit_calendar</span>
                                                 <input
                                                     type="date"
                                                     value={selectedTask.date}
                                                     onChange={e => { if (e.target.value && e.target.value !== selectedTask.date) updateTask({ id: selectedTask.id, date: e.target.value }); }}
                                                     className="bg-transparent text-slate-950 dark:text-white text-sm font-bold tracking-widest outline-none"
                                                 />
-                                            ) : (
-                                                <span className="text-slate-950 dark:text-white text-sm font-bold uppercase tracking-widest">{selectedTask.date}</span>
-                                            )}
+                                            </div>
                                         </div>
-                                    </div>
+                                    )}
+                                    {selectedTask.originalDate && selectedTask.originalDate !== selectedTask.date && (
+                                        <div>
+                                            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 mb-1 block">Originally Assigned</label>
+                                            <div className="mt-1 flex items-center gap-2 px-3 py-2.5 bg-gray-50 dark:bg-slate-800/50 border border-border-light dark:border-border-dark rounded-xl">
+                                                <span className="material-symbols-outlined text-slate-900 dark:text-slate-200 text-sm">history</span>
+                                                <span className="text-slate-950 dark:text-white text-sm font-bold uppercase tracking-widest">{selectedTask.originalDate}</span>
+                                            </div>
+                                        </div>
+                                    )}
                                     {selectedTask.updatedAt && (
                                         <div className="col-span-2">
                                             <label className="text-xs text-slate-900">Last updated</label>

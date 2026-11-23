@@ -360,6 +360,8 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
             if (SERVER_FIELDS.includes(k)) continue;
             if (JSON.stringify(v) !== JSON.stringify(oldTask[k as keyof Task])) patch[k] = v === undefined ? deleteField() : v;
         }
+        // the first time the date moves, remember the day the task was first assigned; it is never overwritten
+        if (taskUpdate.date && taskUpdate.date !== oldTask.date && !oldTask.originalDate) patch.originalDate = oldTask.date;
         if (updated.doneAt !== oldTask.doneAt) patch.doneAt = updated.doneAt ?? deleteField();
         patch.updatedAt = now;
         updateDoc(doc(tasksCol, updated.id), patch).catch(e => toast.error(e.message));

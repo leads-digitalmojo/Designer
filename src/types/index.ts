@@ -65,7 +65,9 @@ export interface Task {
     description: string;
     link: string;
     status: Status;
-    date: string; // YYYY-MM-DD format
+    date: string; // YYYY-MM-DD format: the due date. Changes when the task is moved to another day.
+    /** The day the task was first assigned. Set once, the first time `date` is changed, and never changed after that. */
+    originalDate?: string;
     designerId: string;
     brand?: string;
     creativeType?: string;
