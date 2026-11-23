@@ -6,6 +6,7 @@ import { useTaskContext } from '../../context/TaskContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '../../utils/cn';
 import type { Status } from '../../types';
+import { canChangeTaskDates } from '../../constants/admin';
 import { format, parseISO, isPast, endOfDay } from 'date-fns';
 
 export const TaskDrawer = () => {
@@ -29,7 +30,8 @@ export const TaskDrawer = () => {
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editForm, setEditForm] = useState({ title: '', description: '', designerId: '', brand: '', creativeType: '', scope: '' });
     const [newComment, setNewComment] = useState('');
-    const { updateTask, deleteTask } = useTaskContext();
+    const { updateTask, deleteTask, user } = useTaskContext();
+    const canChangeDate = canChangeTaskDates(user?.kind, user?.name);
     const isEditing = !!selectedTask && editingId === selectedTask.id;
     const startEditing = () => {
         if (!selectedTask) return;
@@ -447,7 +449,16 @@ export const TaskDrawer = () => {
                                         <label className="text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 mb-1 block">Due Date</label>
                                         <div className="mt-1 flex items-center gap-2 px-3 py-2.5 bg-gray-50 dark:bg-slate-800/50 border border-border-light dark:border-border-dark rounded-xl">
                                             <span className="material-symbols-outlined text-slate-900 dark:text-slate-200 text-sm">calendar_today</span>
-                                            <span className="text-slate-950 dark:text-white text-sm font-bold uppercase tracking-widest">{selectedTask.date}</span>
+                                            {canChangeDate ? (
+                                                <input
+                                                    type="date"
+                                                    value={selectedTask.date}
+                                                    onChange={e => { if (e.target.value && e.target.value !== selectedTask.date) updateTask({ id: selectedTask.id, date: e.target.value }); }}
+                                                    className="bg-transparent text-slate-950 dark:text-white text-sm font-bold tracking-widest outline-none"
+                                                />
+                                            ) : (
+                                                <span className="text-slate-950 dark:text-white text-sm font-bold uppercase tracking-widest">{selectedTask.date}</span>
+                                            )}
                                         </div>
                                     </div>
                                     {selectedTask.updatedAt && (

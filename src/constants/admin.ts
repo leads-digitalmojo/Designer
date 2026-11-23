@@ -4,3 +4,6 @@ export const SUPER_ADMIN_EMAIL = 'abiram@digitalmojo.in';
 /** Only accounts on these domains, with a confirmed email, may use the app. Mirrored in firestore.rules (member). */
 export const COMPANY_DOMAINS = ['digitalmojo.in', 'gmail.com'];
 export const isCompanyEmail = (email?: string | null) => !!email && COMPANY_DOMAINS.some(d => email.toLowerCase().endsWith('@' + d));
+
+/** Account managers and the designer Nagaraj may change task dates. Matched on the name, so "Nagaraj" and "Nagaraju" both count. */
+export const canChangeTaskDates = (kind?: string, name?: string | null) => kind === 'manager' || (kind === 'designer' && !!name && /nagaraj/i.test(name));

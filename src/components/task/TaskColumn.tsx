@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { useTaskContext } from '../../context/TaskContext';
 import { TaskCard } from './TaskCard';
 import { cn } from '../../utils/cn';
+import { canChangeTaskDates } from '../../constants/admin';
 import { isPast, endOfDay, parseISO, differenceInCalendarDays } from 'date-fns';
 import type { Task } from '../../types';
 import { titleFor, isSynced, syncedDay } from '../../utils/taskType';
@@ -73,7 +74,7 @@ export const TaskColumn = ({
         const taskId = e.dataTransfer.getData('taskId');
         const task = tasks.find(t => t.id === taskId);
 
-        if (task && task.date !== targetDate) {
+        if (task && task.date !== targetDate && canChangeTaskDates(user?.kind, user?.name)) {
             updateTask({
                 id: taskId,
                 date: targetDate
@@ -146,7 +147,7 @@ export const TaskColumn = ({
                         <div
                             id={`task-${task.id}`}
                             key={task.id}
-                            draggable={true}
+                            draggable={canChangeTaskDates(user?.kind, user?.name)}
                             onDragStart={(e) => handleDragStart(e, task.id)}
                             className="cursor-grab active:cursor-grabbing"
                         >
