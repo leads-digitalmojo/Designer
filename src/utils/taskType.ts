@@ -33,10 +33,14 @@ export const mediaKind = (type?: string): 'video' | 'static' =>
     /video|reel|podcast/i.test(type || '') ? 'video' : 'static';
 export const reworkKind = mediaKind;
 
-/** Static / video split of a list of tasks. */
-export const splitKinds = (list: { creativeType?: string }[]) => {
-    const s = list.filter(t => mediaKind(t.creativeType) === 'static').length;
-    return { s, v: list.length - s };
+/** How many sub-tasks a task counts for (1 unless set). Every count in the Dashboard and Daily Log adds these up instead of counting tasks. */
+export const unitsOf = (t: { subtasks?: number }) => Math.max(1, t.subtasks ?? 1);
+export const sumUnits = (list: { subtasks?: number }[]) => list.reduce((n, t) => n + unitsOf(t), 0);
+
+/** Static / video split of a list of tasks, counting each task as its sub-tasks. */
+export const splitKinds = (list: { creativeType?: string; subtasks?: number }[]) => {
+    const s = sumUnits(list.filter(t => mediaKind(t.creativeType) === 'static'));
+    return { s, v: sumUnits(list) - s };
 };
 
 /** Tasks in review or approved count as done work: they feed the Daily Log and points. One task counts once, whichever of the two it is in. */

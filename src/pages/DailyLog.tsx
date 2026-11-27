@@ -4,7 +4,7 @@ import { Header } from '../components/layout/Header';
 import { useTaskContext } from '../context/TaskContext';
 import { useCounts, saveCount, reworkCounts } from '../utils/counts';
 import { rateIndex } from '../utils/points';
-import { isSynced, syncedDay } from '../utils/taskType';
+import { isSynced, syncedDay, unitsOf } from '../utils/taskType';
 import { TASK_TYPES, DAILY_TARGET, TARGET_LABEL, WORKDAY_HOURS, NOT_COUNTED_ROWS, ROW_ORDER, r2 } from '../utils/points';
 import { cn } from '../utils/cn';
 
@@ -28,8 +28,8 @@ export const DailyLog = () => {
         const d = syncedDay(t);
         if (!d.startsWith(month)) continue;
         const k = rateIndex(t.creativeType);
-        if (k < 0) unmapped[d] = (unmapped[d] || 0) + 1;
-        else (autoCell[d] ??= Array(TASK_TYPES.length).fill(0))[k] += 1;
+        if (k < 0) unmapped[d] = (unmapped[d] || 0) + unitsOf(t);
+        else (autoCell[d] ??= Array(TASK_TYPES.length).fill(0))[k] += unitsOf(t);
     }
     for (const c of reworkCounts(allTasks)) if (c.designerId === activeDesignerId && c.date.startsWith(month)) (autoCell[c.date] ??= Array(TASK_TYPES.length).fill(0))[c.k] += c.count;
     const rowTotals = (d: string) => TASK_TYPES.map((_, k) => (cell[d]?.[k] || 0) + (autoCell[d]?.[k] || 0));

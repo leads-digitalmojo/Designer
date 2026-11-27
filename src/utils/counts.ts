@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { db } from '../firebase';
 import { format } from 'date-fns';
 import { rateIndex, NOT_COUNTED_ROWS, REWORK_STATIC_ROW, REWORK_VIDEO_ROW, type Count } from './points';
-import { isSynced, syncedDay, mediaKind } from './taskType';
+import { isSynced, syncedDay, mediaKind, unitsOf } from './taskType';
 import type { Task } from '../types';
 
 const col = collection(db, 'counts');
@@ -31,7 +31,7 @@ export const reworkCounts = (tasks: Task[]): Count[] => tasks.filter(t => (t.rew
     k: mediaKind(t.creativeType) === 'video' ? REWORK_VIDEO_ROW : REWORK_STATIC_ROW, count: t.reworkCount!,
 }));
 
-/** Every point earned: numbers typed in the Daily Log plus each task that is In review or Approved (one of its rate-card type, on the day it was first submitted). */
+/** Every point earned: numbers typed in the Daily Log plus each task that is In review or Approved (as many of its rate-card type as it has sub-tasks, on the day it was first submitted). */
 export const usePointEntries = (): Count[] => {
     const counts = useCounts();
     const { allTasks } = useTaskContext();
@@ -41,7 +41,7 @@ export const usePointEntries = (): Count[] => {
         ...allTasks.flatMap(t => {
             const k = isSynced(t) ? rateIndex(t.creativeType) : -1;
             if (k < 0) return [];
-            return [{ designerId: t.designerId, date: syncedDay(t), k, count: 1 }];
+            return [{ designerId: t.designerId, date: syncedDay(t), k, count: unitsOf(t) }];
         }),
     ], [counts, allTasks]);
 };

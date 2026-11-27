@@ -7,7 +7,7 @@ import { cn } from '../utils/cn';
 import type { Task, Designer } from '../types';
 import { ScopeTrackingTab } from '../components/dashboard/ScopeTrackingTab';
 import { countPoints, r2, DAILY_TARGET, TARGET_LABEL, WORKDAY_HOURS } from '../utils/points';
-import { statusLabel, typeStyle, OPEN_STATUSES, reworkKind, splitKinds } from '../utils/taskType';
+import { statusLabel, typeStyle, OPEN_STATUSES, splitKinds, sumUnits } from '../utils/taskType';
 import { usePointEntries } from '../utils/counts';
 import { getCurrentWeekDays } from '../services/mockData';
 
@@ -126,13 +126,13 @@ export const Dashboard = () => {
         return designers.map((designer: Designer) => {
             const designerTasks = tasks.filter((t: Task) => t.designerId === designer.id);
             // minor 'Changes' are tracked on their own and are not counted as assigned work
-            const total = designerTasks.filter((t: Task) => t.status !== 'Changes').length;
-            const changesCount = designerTasks.filter((t: Task) => t.status === 'Changes').length;
-            const completed = designerTasks.filter((t: Task) => t.status === 'Approved').length;
-            const pending = designerTasks.filter((t: Task) => t.status !== 'Approved' && t.status !== 'Changes').length;
-            const openCount = designerTasks.filter((t: Task) => t.status === 'Pending' || t.status === 'Rework').length; // rework is still pending work
-            const inReview = designerTasks.filter((t: Task) => t.status === 'Pending Approval').length;
-            const reworkCount = designerTasks.filter((t: Task) => t.status === 'Rework').length;
+            const total = sumUnits(designerTasks.filter((t: Task) => t.status !== 'Changes'));
+            const changesCount = sumUnits(designerTasks.filter((t: Task) => t.status === 'Changes'));
+            const completed = sumUnits(designerTasks.filter((t: Task) => t.status === 'Approved'));
+            const pending = sumUnits(designerTasks.filter((t: Task) => t.status !== 'Approved' && t.status !== 'Changes'));
+            const openCount = sumUnits(designerTasks.filter((t: Task) => t.status === 'Pending' || t.status === 'Rework')); // rework is still pending work
+            const inReview = sumUnits(designerTasks.filter((t: Task) => t.status === 'Pending Approval'));
+            const reworkCount = sumUnits(designerTasks.filter((t: Task) => t.status === 'Rework'));
             const mine = rangeCounts.filter(c => c.designerId === designer.id);
             const points = r2(mine.reduce((a, c) => a + countPoints(c), 0));
             // target: every elapsed weekday in the range, plus any weekend day this designer logged work
@@ -150,8 +150,8 @@ export const Dashboard = () => {
                 rework: splitKinds(reworkTasks),
                 changes: splitKinds(designerTasks.filter((t: Task) => t.status === 'Changes')),
             };
-            const reworkStaticTasks = reworkTasks.filter((t: Task) => reworkKind(t.creativeType) === 'static').length;
-            const reworkVideoTasks = reworkTasks.length - reworkStaticTasks;
+            const reworkStaticTasks = parts.rework.s;
+            const reworkVideoTasks = parts.rework.v;
             const net = active ? r2((points - target) / WORKDAY_HOURS) : null;
             const efficiency = total > 0 ? Math.round((completed / total) * 100) : 0;
 
@@ -189,15 +189,15 @@ export const Dashboard = () => {
         [statusLabel('Rework'), tasks.filter((t: Task) => t.status === 'Rework'), 'text-amber-600'],
         [statusLabel('Changes'), tasks.filter((t: Task) => t.status === 'Changes'), 'text-purple-600'],
     ];
-    const statusStrip = stripGroups.map(([label, list, tone]) => ({ label, value: list.length, tone, parts: splitKinds(list) }));
+    const statusStrip = stripGroups.map(([label, list, tone]) => ({ label, value: sumUnits(list), tone, parts: splitKinds(list) }));
 
     const assignerStats = useMemo(() => {
         return managers.map((name: string) => {
             // minor 'Changes' are not counted as assigned work
             const assignerTasks = tasks.filter((t: Task) => t.assignedBy === name && t.status !== 'Changes');
-            const total = assignerTasks.length;
-            const completed = assignerTasks.filter((t: Task) => t.status === 'Approved').length;
-            const pending = assignerTasks.filter((t: Task) => t.status !== 'Approved').length;
+            const total = sumUnits(assignerTasks);
+            const completed = sumUnits(assignerTasks.filter((t: Task) => t.status === 'Approved'));
+            const pending = sumUnits(assignerTasks.filter((t: Task) => t.status !== 'Approved'));
             const efficiency = total > 0 ? Math.round((completed / total) * 100) : 0;
 
             const avatarTask = assignerTasks.find(t => t.assignedByAvatar);
