@@ -445,6 +445,17 @@ export const TaskDrawer = () => {
                                             <ScopeToggle compact value={selectedTask.scope || defaultScope} onChange={(v) => { updateTask({ id: selectedTask.id, scope: v }); setEditForm(prev => ({ ...prev, scope: v })); }} options={scopes.map(s => s.name)} />
                                         </div>
                                     </div>
+                                    <div className="flex items-center justify-between gap-3 rounded-xl bg-primary/20 border-2 border-primary px-4 py-3">
+                                        <label htmlFor="drawer-subtasks" className="text-xs font-black uppercase tracking-wider text-slate-950 dark:text-white">Sub-tasks done</label>
+                                        <select
+                                            id="drawer-subtasks"
+                                            value={selectedTask.subtasks ?? 1}
+                                            onChange={e => updateTask({ id: selectedTask.id, subtasks: Number(e.target.value) })}
+                                            className="bg-primary border-2 border-slate-900 rounded-xl px-4 py-2 text-base font-black text-slate-950 focus:outline-none cursor-pointer shadow-sm"
+                                        >
+                                            {Array.from({ length: Math.max(20, selectedTask.subtasks ?? 1) }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}</option>)}
+                                        </select>
+                                    </div>
                                     <div>
                                         <label className="text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 mb-1 block">Due Date</label>
                                         <div className="mt-1 flex items-center gap-2 px-3 py-2.5 bg-gray-50 dark:bg-slate-800/50 border border-border-light dark:border-border-dark rounded-xl">

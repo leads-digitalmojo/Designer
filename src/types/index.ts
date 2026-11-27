@@ -76,6 +76,8 @@ export interface Task {
     assignedByAvatar?: string | null;
     /** Marked urgent by a manager: the whole task card turns red. */
     priority?: boolean;
+    /** How many sub-tasks were done in this task. Starts at 1. */
+    subtasks?: number;
     reworkCount?: number;
     comments?: Comment[];
     createdAt?: string;

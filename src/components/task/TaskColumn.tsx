@@ -38,6 +38,7 @@ export const TaskColumn = ({
     const defaultScope = scopes.find(s => s.name === 'Social Media')?.name ?? scopes[0]?.name ?? '';
     const [inlineScope, setInlineScope] = useState(defaultScope);
     const [inlinePriority, setInlinePriority] = useState(false);
+    const [inlineSubtasks, setInlineSubtasks] = useState(1);
     const titleValue = titleFor(inlineBrand, inlineCreativeType);
 
     // The add-task form floats beside the Add Task button (right side; left if no room).
@@ -96,6 +97,7 @@ export const TaskColumn = ({
             brand: inlineBrand,
             creativeType: inlineCreativeType,
             scope: inlineScope,
+            subtasks: inlineSubtasks,
             ...(inlinePriority && { priority: true }),
             assignedBy: assignedByName,
             assignedByAvatar: null,
@@ -114,6 +116,7 @@ export const TaskColumn = ({
         setInlineCreativeType('');
         setInlineScope(defaultScope);
         setInlinePriority(false);
+        setInlineSubtasks(1);
     };
 
     const confirmCancelInline = () => {
@@ -206,6 +209,17 @@ export const TaskColumn = ({
                                     <div className="space-y-1.5">
                                         <label className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-tight">Scope</label>
                                         <ScopeToggle compact value={inlineScope} onChange={setInlineScope} options={scopes.map(s => s.name)} />
+                                    </div>
+                                    <div className="flex items-center justify-between gap-3 rounded-lg bg-primary/20 border-2 border-primary px-3 py-2">
+                                        <label htmlFor={`inline-subtasks-${dateStr}`} className="text-xs font-black text-slate-950 dark:text-white uppercase tracking-tight">Sub-tasks done</label>
+                                        <select
+                                            id={`inline-subtasks-${dateStr}`}
+                                            value={inlineSubtasks}
+                                            onChange={e => setInlineSubtasks(Number(e.target.value))}
+                                            className="bg-primary border-2 border-slate-900 rounded-md px-3 py-1 text-base font-black text-slate-950 cursor-pointer shadow-sm"
+                                        >
+                                            {Array.from({ length: 20 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}</option>)}
+                                        </select>
                                     </div>
                                     <label className="flex items-center gap-2 text-xs font-black uppercase tracking-tight text-red-600 cursor-pointer">
                                         <input type="checkbox" checked={inlinePriority} onChange={e => setInlinePriority(e.target.checked)} className="size-4 accent-red-600" />

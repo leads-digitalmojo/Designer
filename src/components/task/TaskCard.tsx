@@ -154,6 +154,7 @@ export const TaskCard = memo(({ task, carried = false, lateDays = 0, ghost = fal
                     {task.scope && (
                         <span className="px-1.5 py-0.5 bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 border border-green-200 dark:border-green-800 rounded text-[11px] font-bold uppercase tracking-wide">{task.scope}</span>
                     )}
+                    <span className="px-2 py-0.5 bg-slate-900 dark:bg-primary text-white dark:text-slate-950 border border-slate-900 dark:border-primary rounded text-[11px] font-black uppercase tracking-wide shadow-sm">Sub-tasks: {task.subtasks ?? 1}</span>
                     {(task.reworkCount || 0) > 0 && (
                         <span className="px-1.5 py-0.5 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800 rounded text-[11px] font-bold uppercase tracking-wide flex items-center gap-1">
                             <span className="material-symbols-outlined text-[11px]">refresh</span>

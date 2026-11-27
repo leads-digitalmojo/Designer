@@ -17,6 +17,7 @@ const AddTaskForm = ({ defaultDate }: { defaultDate: string }) => {
     const [creativeType, setCreativeType] = useState('');
     const defaultScope = scopes.find(s => s.name === 'Social Media')?.name ?? scopes[0]?.name ?? '';
     const [scope, setScope] = useState(defaultScope);
+    const [subtasks, setSubtasks] = useState(1);
     const titleValue = titleFor(brand, creativeType);
 
     const confirmCancel = () => {
@@ -38,6 +39,7 @@ const AddTaskForm = ({ defaultDate }: { defaultDate: string }) => {
             brand,
             creativeType,
             scope,
+            subtasks,
             assignedBy: assignedBy,
             assignedByAvatar: undefined,
             createdAt: new Date().toISOString(),
@@ -112,6 +114,18 @@ const AddTaskForm = ({ defaultDate }: { defaultDate: string }) => {
                 <div>
                     <label className="block text-[11px] font-bold text-slate-900 dark:text-slate-200 uppercase tracking-wider mb-2 px-1">Scope</label>
                     <ScopeToggle value={scope} onChange={setScope} options={scopes.map(s => s.name)} />
+                </div>
+
+                <div className="flex items-center justify-between gap-3 rounded-xl bg-primary/20 border-2 border-primary px-4 py-3">
+                    <label htmlFor="subtasks" className="text-xs font-black text-slate-950 dark:text-white uppercase tracking-wider">Sub-tasks done</label>
+                    <select
+                        id="subtasks"
+                        value={subtasks}
+                        onChange={(e) => setSubtasks(Number(e.target.value))}
+                        className="bg-primary border-2 border-slate-900 rounded-xl px-4 py-2 text-base font-black text-slate-950 focus:outline-none cursor-pointer shadow-sm"
+                    >
+                        {Array.from({ length: 20 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}</option>)}
+                    </select>
                 </div>
 
                 <div>
