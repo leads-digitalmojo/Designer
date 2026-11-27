@@ -53,11 +53,23 @@ export const hm = (mins: number) => `${Math.floor(mins / 60)}h ${String(Math.rou
 export const NOT_COUNTED_ROWS = [13, 14, 15];
 export const REWORK_STATIC_ROW = 14, REWORK_VIDEO_ROW = 15;
 /** Order the rows are shown in the Daily Log: statics, then videos, resizes, print and podcasts. Misc and rework rows (13-15) are hidden: rework is counted from tasks sent back, 45 min per static, 60 min per video. */
-export const ROW_ORDER = [0, 1, 4, 6, 9, 19, 20, 22, 23, 24, 25, 26, 27, 2, 3, 5, 7, 8, 11, 12, 28, 29, 30, 31, 32, 33, 34, 21, 35, 36, 37, 10, 38, 39, 40, 16, 17, 18];
+/** The task list in the order the team set: statics, videos, resizes, print, podcasts. Shown first in the Type dropdown and the Daily Log. */
+export const TYPE_ORDER = [
+    'Static: SM Creative', 'Static: SM Carousel', 'Static: Banner Design', 'Static: Lollipop Design', 'Static: YT Thumbnails', 'Static: Logo Design', 'Static: Creative Changes', 'Static: Packaging Design',
+    'Video: SM Reel 15 Sec', 'Video: AD Reel', 'Video: SM Reel 1 Min', 'Video: Full Podcast Reel', 'Video: YouTube 10 Min Video', 'Video: Sound Design', 'Video: Render',
+    'Resize: AD Creative Adapts', 'Resize: AD Reel Adapts', 'Resize: AD Reel Changes', 'Resize: SM Reel Changes',
+    'Print: Brochure Design', 'Print: Hoardings', 'Print: Standee Design',
+    'Podcast: Trailer', 'Podcast: Teaser',
+];
+const ORDERED = TYPE_ORDER.map(n => TASK_TYPES.findIndex(t => t.name === n));
+const OLD_ROWS = [0, 1, 4, 6, 9, 2, 3, 5, 7, 8, 11, 12, 10, 16]; // the earlier rate-card rows, kept after the list above
+export const ROW_ORDER = [...ORDERED, ...OLD_ROWS];
 
 /** Dropdown order for task types: statics / print, then videos, then podcasts, anything else last (stable). */
 const typeRank = (n: string) => (/^(static|print)/i.test(n) ? 0 : /^video/i.test(n) ? 1 : /^resize/i.test(n) ? 2 : /^podcast/i.test(n) ? 3 : 4);
-export const sortTypes = <T extends { name: string }>(a: T[]) => [...a].sort((x, y) => typeRank(x.name) - typeRank(y.name));
+/** The team's list first, in its set order; any other (earlier) types follow, grouped by category. */
+const listPos = (n: string) => { const i = TYPE_ORDER.indexOf(n.replace(/\s+/g, ' ').trim()); return i < 0 ? TYPE_ORDER.length : i; };
+export const sortTypes = <T extends { name: string }>(a: T[]) => [...a].sort((x, y) => listPos(x.name) - listPos(y.name) || (listPos(x.name) < TYPE_ORDER.length ? 0 : typeRank(x.name) - typeRank(y.name)));
 
 /** One typed number: how many of task type `k` a designer did on `date`. */
 export interface Count { designerId: string; date: string; k: number; count: number }
