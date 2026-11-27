@@ -1,5 +1,6 @@
 import type { Designer } from '../types';
 import { addDays, format, startOfWeek } from 'date-fns';
+import { TASK_TYPES } from '../utils/points';
 
 
 export const designers: Designer[] = [
@@ -34,5 +35,5 @@ export const getUpcomingDays = (count = 6) => {
     return days;
 };
 
-export const initialCreativeTypes = ['Static: Resize Social Media', 'Static: Basic Social Media', 'Video: Resize Mid (30 - 60Secs)', 'Video: Resize Short <30 Secs', 'Static: Conceptual Social Media', 'Video: Resize Long (1  - 3 min)', 'Static: Grid / Swipe post of  - 3', 'Video: Short <15 Secs', 'Video: Short <30 Secs', 'Static: Grid / Swipe post of  - 6', 'Print: Standee / Hoarding / Print', 'Video: Mid (30 - 60 Secs)', 'Video: Long (1  - 3 min)', 'Podcast', 'Podcast Trailer', 'Podcast Teaser', 'YT Thumbnails', 'Logo Design', 'SM Reel Changes', 'Packaging Design', 'Misc /Rework etc'].map((name, i) => ({ id: `c${i}`, name }));
+export const initialCreativeTypes = ['Static: Resize Social Media', 'Static: Basic Social Media', 'Video: Resize Mid (30 - 60Secs)', 'Video: Resize Short <30 Secs', 'Static: Conceptual Social Media', 'Video: Resize Long (1  - 3 min)', 'Static: Grid / Swipe post of  - 3', 'Video: Short <15 Secs', 'Video: Short <30 Secs', 'Static: Grid / Swipe post of  - 6', 'Print: Standee / Hoarding / Print', 'Video: Mid (30 - 60 Secs)', 'Video: Long (1  - 3 min)', 'Podcast', 'Podcast: Trailer', 'Podcast: Teaser', ...TASK_TYPES.slice(19).map(t => t.name), 'Misc /Rework etc'].map((name, i) => ({ id: `c${i}`, name }));
 export const initialScopes = ['Social Media', 'Ads'].map((name, i) => ({ id: `s${i}`, name }));

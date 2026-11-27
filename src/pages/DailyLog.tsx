@@ -5,7 +5,7 @@ import { useTaskContext } from '../context/TaskContext';
 import { useCounts, saveCount, reworkCounts } from '../utils/counts';
 import { rateIndex } from '../utils/points';
 import { isSynced, syncedDay, unitsOf } from '../utils/taskType';
-import { TASK_TYPES, DAILY_TARGET, TARGET_LABEL, WORKDAY_HOURS, NOT_COUNTED_ROWS, ROW_ORDER, r2 } from '../utils/points';
+import { TASK_TYPES, DAILY_TARGET, TARGET_LABEL, WORKDAY_HOURS, NOT_COUNTED_ROWS, ROW_ORDER, r2, hm } from '../utils/points';
 import { cn } from '../utils/cn';
 
 export const DailyLog = () => {
@@ -98,7 +98,7 @@ export const DailyLog = () => {
                                 return (
                                     <tr key={k}>
                                         <td className={cn(line, zebra, 'sticky left-0 z-10 px-3 py-1 font-semibold whitespace-nowrap', misc && 'text-red-600', rework && 'text-amber-700 dark:text-amber-400')}>{t.name}</td>
-                                        <td className={cn(line, zebra, 'px-2 text-center text-xs text-text-muted')}>{r2(t.weight)}</td>
+                                        <td className={cn(line, zebra, 'px-2 text-center text-xs text-text-muted')}>{hm(t.mins)}</td>
                                         {days.map(d => {
                                             // shown value = approved tasks (automatic) + anything typed on top
                                             const key = ds(d), typed = cell[key]?.[k] || 0, fromTasks = autoCell[key]?.[k] || 0, v = typed + fromTasks;

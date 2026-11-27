@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useRef, useEffect, useMemo, useCal
 import type { Task, Designer, Role, Status, FilterState, Brand, CreativeType, Scope, BrandQuota, AppUser, GoogleUser, RoleProfile, AdminEntry } from '../types';
 import { SUPER_ADMIN_EMAIL, isCompanyEmail } from '../constants/admin';
 import { designers as initialDesigners, getUpcomingDays, initialCreativeTypes, initialScopes } from '../services/mockData';
-import { sortTypes, ADDED_TYPES } from '../utils/points';
+import { sortTypes, ADDED_TYPES, TYPE_RENAMES } from '../utils/points';
 
 const uid = () => Math.random().toString(36).slice(2, 11);
 const slug = (s: string) => s.toLowerCase().replace(/\s+/g, '_');
@@ -276,11 +276,12 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
     const [brands, setBrands] = useState<Brand[]>([]);
     // Scopes and creative types are saved in Firestore. Until the first save they show the built-in defaults.
     const [listDocs, setListDocs] = useState<{ scopes: Scope[] | null; types: CreativeType[] | null; seeded: boolean | null; typesAdded: boolean | null }>({ scopes: null, types: null, seeded: null, typesAdded: null });
+    const normType = (s: string) => s.replace(/\s+/g, ' ').trim();
     useEffect(() => {
         if (!googleUid) return;
         const offS = onSnapshot(scopesCol, s => setListDocs(p => ({ ...p, scopes: s.docs.map(d => d.data() as Scope) })), e => toast.error('Firestore: ' + e.message));
         const offT = onSnapshot(typesCol, s => setListDocs(p => ({ ...p, types: s.docs.map(d => d.data() as CreativeType) })), e => toast.error('Firestore: ' + e.message));
-        const offM = onSnapshot(listsMetaRef, s => setListDocs(p => ({ ...p, seeded: s.exists(), typesAdded: !!s.data()?.typesAdded })), e => toast.error('Firestore: ' + e.message));
+        const offM = onSnapshot(listsMetaRef, s => setListDocs(p => ({ ...p, seeded: s.exists(), typesAdded: !!s.data()?.typesCategories })), e => toast.error('Firestore: ' + e.message));
         return () => { offS(); offT(); offM(); };
     }, [googleUid]);
     // first time only: save the built-in scopes and types so they can be edited. The flag stops them coming back after a delete.
@@ -297,13 +298,29 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
     // one time, for teams set up before these types existed: save the new rate-card types (the flag stops a deleted one coming back)
     useEffect(() => {
         if (!googleUid || !isAdmin || !listDocs.seeded || listDocs.typesAdded !== false || listDocs.types === null) return;
-        const have = new Set(listDocs.types.map(t => t.name.replace(/\s+/g, ' ').trim().toLowerCase()));
         const batch = writeBatch(db);
         const now = new Date().toISOString();
+        // earlier names get their category prefix (Podcast Teaser -> Podcast: Teaser), then anything still missing is added
+        const have = new Set<string>();
+        for (const t of listDocs.types) {
+            const renamed = TYPE_RENAMES[normType(t.name)];
+            if (renamed) batch.update(doc(typesCol, t.id), { name: renamed });
+            have.add((renamed ?? normType(t.name)).toLowerCase());
+        }
         for (const name of ADDED_TYPES) if (!have.has(name.toLowerCase())) { const id = uid(); batch.set(doc(typesCol, id), { id, name, createdAt: now }); }
-        batch.set(listsMetaRef, { typesAdded: true }, { merge: true });
+        batch.set(listsMetaRef, { typesCategories: true }, { merge: true });
         batch.commit().catch(e => toast.error(e.message));
     }, [googleUid, isAdmin, listDocs.seeded, listDocs.typesAdded, listDocs.types]);
+    // tasks saved with an earlier type name move to the new one (their time and counts stay the same). Safe to repeat: nothing is left to rename the second time.
+    useEffect(() => {
+        if (!isAdmin) return;
+        const old = tasks.filter(t => t.creativeType && TYPE_RENAMES[normType(t.creativeType)]);
+        for (let i = 0; i < old.length; i += 400) {
+            const batch = writeBatch(db);
+            old.slice(i, i + 400).forEach(t => batch.update(doc(tasksCol, t.id), { creativeType: TYPE_RENAMES[normType(t.creativeType!)] }));
+            batch.commit().catch(e => toast.error(e.message));
+        }
+    }, [isAdmin, tasks]);
     const scopes: Scope[] = listDocs.seeded && listDocs.scopes ? listDocs.scopes : initialScopes;
     const creativeTypes: CreativeType[] = sortTypes(listDocs.seeded && listDocs.types ? listDocs.types : initialCreativeTypes).filter(t => !/^misc/i.test(t.name));
     const [quotas, setQuotas] = useState<BrandQuota[]>([]);
