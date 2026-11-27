@@ -274,7 +274,7 @@ export const TaskDrawer = () => {
                                                                 : status === 'Pending Approval'
                                                                     ? "bg-blue-500 text-white border-blue-500 shadow-lg shadow-blue-500/20"
                                                                     : status === 'Approved'
-                                                                        ? "bg-green-500 text-white border-green-500 shadow-lg shadow-green-500/20"
+                                                                        ? "bg-green-800 text-white border-green-800 shadow-lg shadow-green-800/30"
                                                                         : status === 'Changes'
                                                                             ? "bg-purple-500 text-white border-purple-500 shadow-lg shadow-purple-500/20"
                                                                             : "bg-amber-500 text-white border-amber-500 shadow-lg shadow-amber-500/20"

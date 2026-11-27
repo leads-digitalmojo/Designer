@@ -29,9 +29,9 @@ export const TaskCard = memo(({ task, carried = false, lateDays = 0, ghost = fal
             icon: 'hourglass_empty'
         },
         Approved: {
-            border: 'border-green-500',
-            badge: 'bg-green-500/10 text-green-500 border-green-500/20',
-            dot: 'bg-green-500',
+            border: 'border-green-800',
+            badge: 'bg-green-800/15 text-green-800 dark:text-green-400 border-green-800/40',
+            dot: 'bg-green-800',
             icon: 'check_circle'
         },
         Changes: {
@@ -99,7 +99,7 @@ export const TaskCard = memo(({ task, carried = false, lateDays = 0, ghost = fal
             className={cn(
                 "group relative flex flex-col min-w-0 rounded-xl border hover:shadow-lg transition-all cursor-pointer",
                 status === 'Approved'
-                    ? "bg-green-50 dark:bg-green-950/30 border-2 border-green-500"
+                    ? "bg-green-200 dark:bg-green-900/50 border-2 border-green-800"
                     : status === 'Pending Approval'
                     ? "bg-blue-50 dark:bg-blue-950/30 border-2 border-blue-500"
                     : carried || ghost || task.priority
@@ -114,7 +114,7 @@ export const TaskCard = memo(({ task, carried = false, lateDays = 0, ghost = fal
                 </div>
             )}
             {lateDays > 0 && (
-                <div className={cn("flex flex-wrap items-center justify-between gap-x-2 font-bold", status === 'Approved' ? "text-green-700 dark:text-green-300" : "text-blue-700 dark:text-blue-300", isCompact ? "text-[10px]" : "text-xs mb-1")}>
+                <div className={cn("flex flex-wrap items-center justify-between gap-x-2 font-bold", status === 'Approved' ? "text-green-900 dark:text-green-200" : "text-blue-700 dark:text-blue-300", isCompact ? "text-[10px]" : "text-xs mb-1")}>
                     <span>Assigned {format(parseISO(task.originalDate || task.date), 'MMM d')}</span>
                     <span className="uppercase tracking-wide">Done {lateDays} day{lateDays > 1 ? 's' : ''} late</span>
                 </div>

@@ -15,7 +15,7 @@ type Row = { total: number; completed: number; openCount: number; inReview: numb
 /** Column groups of the designer table: a coloured header over Total / Static / Video. */
 const GROUPS = [
     { key: 'total', label: 'Assigned', n: (d: Row) => d.total, head: 'bg-slate-100 text-slate-800 dark:bg-slate-700/60 dark:text-slate-100', sub: 'bg-slate-50 dark:bg-slate-800/60', cell: 'bg-slate-50/50 dark:bg-slate-800/20', num: 'text-text-main dark:text-text-main-dark' },
-    { key: 'completed', label: 'Approved', n: (d: Row) => d.completed, head: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300', sub: 'bg-green-50 dark:bg-green-900/20', cell: 'bg-green-50/40 dark:bg-green-900/10', num: 'text-green-700 dark:text-green-400' },
+    { key: 'completed', label: 'Approved', n: (d: Row) => d.completed, head: 'bg-green-800 text-white dark:bg-green-800 dark:text-green-50', sub: 'bg-green-200 dark:bg-green-900/40', cell: 'bg-green-100 dark:bg-green-900/20', num: 'text-green-900 dark:text-green-400' },
     { key: 'open', label: 'Pending', n: (d: Row) => d.openCount, head: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300', sub: 'bg-red-50 dark:bg-red-900/20', cell: 'bg-red-50/40 dark:bg-red-900/10', num: 'text-red-600' },
     { key: 'review', label: 'In review', n: (d: Row) => d.inReview, head: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300', sub: 'bg-blue-50 dark:bg-blue-900/20', cell: 'bg-blue-50/40 dark:bg-blue-900/10', num: 'text-blue-600' },
     { key: 'rework', label: 'Rework (45-60 mins)', n: (d: Row) => d.reworkCount, head: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300', sub: 'bg-amber-50 dark:bg-amber-900/20', cell: 'bg-amber-50/40 dark:bg-amber-900/10', num: 'text-amber-600' },
