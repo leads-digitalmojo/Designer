@@ -28,7 +28,7 @@ export const TaskColumn = ({
     isAddingTo,
     setIsAddingTo,
 }: TaskColumnProps) => {
-    const { tasks, role, updateTask, addTask, activeDesignerId, creativeTypes, scopes, user } = useTaskContext();
+    const { tasks, role, updateTask, addTask, activeDesignerId, typeChoices, scopes, user } = useTaskContext();
     // account managers who signed in with a name outside the fixed list are added to the dropdown
     // whoever is signed in is the one assigning the task
     const assignedByName = user?.name || '';
@@ -200,7 +200,7 @@ export const TaskColumn = ({
                                                 className="w-full text-sm font-bold text-slate-950 dark:text-white bg-gray-50 dark:bg-slate-800 border border-border-light dark:border-border-dark rounded-md px-3 py-2.5 outline-none focus:border-primary cursor-pointer transition-colors"
                                             >
                                                 <option value="">None</option>
-                                                {creativeTypes.map(t => (
+                                                {typeChoices().map(t => (
                                                     <option key={t.id} value={t.name}>{t.name}</option>
                                                 ))}
                                             </select>

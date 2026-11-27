@@ -12,7 +12,7 @@ import { countPoints, r2, DAILY_TARGET } from '../../utils/points';
 import { getUpcomingDays } from '../../services/mockData';
 
 export const TaskToolbar = () => {
-    const { scrollByAmount, filters, setFilters, viewMode, setViewMode, activeDesignerId, addTask, designers, creativeTypes, brands, scopes } = useTaskContext();
+    const { scrollByAmount, filters, setFilters, viewMode, setViewMode, activeDesignerId, addTask, designers, creativeTypes, typeChoices, brands, scopes } = useTaskContext();
     const counts = usePointEntries();
     const navigate = useNavigate();
     const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -35,7 +35,7 @@ export const TaskToolbar = () => {
                     properties: { title: 'Bulk task import' },
                     sheets: [{ properties: { gridProperties: { frozenRowCount: 1 } }, data: [{ rowData: [
                         row(['Designer', 'Task', 'Brand', 'Type', 'Scope', 'Date (YYYY-MM-DD)'], true),
-                        row([designers[0]?.name ?? '', 'Sample task', brands[0]?.name ?? '', creativeTypes[0]?.name ?? '', scopes[0]?.name ?? '', Math.floor(Date.now() / 864e5) + 25569]),
+                        row([designers[0]?.name ?? '', 'Sample task', brands[0]?.name ?? '', typeChoices()[0]?.name ?? '', scopes[0]?.name ?? '', Math.floor(Date.now() / 864e5) + 25569]),
                     ] }] }],
                 }),
             });
@@ -54,7 +54,7 @@ export const TaskToolbar = () => {
             await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${json.spreadsheetId}:batchUpdate`, {
                 method: 'POST',
                 headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ requests: [dd(0, designers.map(d => d.name)), dd(2, brands.map(b => b.name)), dd(3, creativeTypes.map(t => t.name)), dd(4, scopes.map(x => x.name)), ...dateCol] }),
+                body: JSON.stringify({ requests: [dd(0, designers.map(d => d.name)), dd(2, brands.map(b => b.name)), dd(3, typeChoices().map(t => t.name)), dd(4, scopes.map(x => x.name)), ...dateCol] }),
             });
             if (win) win.location.href = json.spreadsheetUrl; else window.open(json.spreadsheetUrl, '_blank');
         } catch (e) {

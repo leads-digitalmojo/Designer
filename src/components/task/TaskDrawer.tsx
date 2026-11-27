@@ -18,7 +18,7 @@ export const TaskDrawer = () => {
         updateTaskStatus,
         designers,
         activeDesignerId,
-        creativeTypes,
+        typeChoices,
         scopes,
         addComment
     } = useTaskContext();
@@ -178,7 +178,7 @@ export const TaskDrawer = () => {
                                                         className="w-full bg-gray-50 dark:bg-slate-800/50 border border-border-light dark:border-border-dark rounded-xl px-4 py-3 text-slate-950 dark:text-white font-bold focus:outline-none focus:border-primary transition-all appearance-none cursor-pointer"
                                                     >
                                                         <option value="">Select Type</option>
-                                                        {creativeTypes.map(t => (
+                                                        {typeChoices(editForm.creativeType).map(t => (
                                                             <option key={t.id} value={t.name}>{t.name}</option>
                                                         ))}
                                                     </select>
@@ -423,7 +423,7 @@ export const TaskDrawer = () => {
                                                     className="w-full pl-3 pr-8 py-2.5 bg-gray-50 dark:bg-slate-800/50 hover:bg-white dark:hover:bg-slate-800 border border-border-light dark:border-border-dark rounded-xl text-slate-950 dark:text-white text-sm font-bold focus:outline-none transition-all appearance-none cursor-pointer"
                                                 >
                                                     <option value="">None</option>
-                                                    {creativeTypes.map(t => (
+                                                    {typeChoices(selectedTask.creativeType).map(t => (
                                                         <option key={t.id} value={t.name}>{t.name}</option>
                                                     ))}
                                                 </select>

@@ -14,7 +14,7 @@ vi.mock('../src/context/TaskContext', () => ({
         filters: { status: [], dateRange: { start: null, end: null }, searchQuery: '' },
         lastAddedTaskId: null, isLoading: false, isSyncing: false, role: who.kind === 'manager' ? 'Manager' : 'Designer',
         updateTask: () => {}, deleteTask: () => {}, addTask: () => {}, updateTaskStatus: () => {}, addComment: () => {},
-        creativeTypes: [], scopes: [], brands: [], user: who, managers: [], viewMode: 'comfortable',
+        creativeTypes: [], typeChoices: () => [], scopes: [], brands: [], user: who, managers: [], viewMode: 'comfortable',
         selectedTask: task, isDrawerOpen: true, setSelectedTask: () => {}, setIsDrawerOpen: () => {},
         designers: [{ id: 'd1', name: 'D1' }],
     }),

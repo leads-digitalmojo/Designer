@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useRef, useEffect, useMemo, useCal
 import type { Task, Designer, Role, Status, FilterState, Brand, CreativeType, Scope, BrandQuota, AppUser, GoogleUser, RoleProfile, AdminEntry } from '../types';
 import { SUPER_ADMIN_EMAIL, isCompanyEmail } from '../constants/admin';
 import { designers as initialDesigners, getUpcomingDays, initialCreativeTypes, initialScopes } from '../services/mockData';
-import { sortTypes, ADDED_TYPES, TYPE_RENAMES } from '../utils/points';
+import { sortTypes, ADDED_TYPES, TYPE_RENAMES, TYPE_ORDER } from '../utils/points';
 
 const uid = () => Math.random().toString(36).slice(2, 11);
 const slug = (s: string) => s.toLowerCase().replace(/\s+/g, '_');
@@ -70,6 +70,8 @@ interface TaskContextType {
     updateBrand: (id: string, name: string) => Promise<void>;
 
     creativeTypes: CreativeType[];
+    /** What the Type dropdowns offer: the team's list in its set order (plus `keep`, a type an existing task already has). */
+    typeChoices: (keep?: string) => CreativeType[];
     addCreativeType: (name: string) => Promise<void>;
     deleteCreativeType: (id: string) => Promise<void>;
 
@@ -323,6 +325,14 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
     }, [isAdmin, tasks]);
     const scopes: Scope[] = listDocs.seeded && listDocs.scopes ? listDocs.scopes : initialScopes;
     const creativeTypes: CreativeType[] = sortTypes(listDocs.seeded && listDocs.types ? listDocs.types : initialCreativeTypes).filter(t => !/^misc/i.test(t.name));
+    const typeChoices = useCallback((keep?: string): CreativeType[] => {
+        const all = listDocs.seeded && listDocs.types ? listDocs.types : initialCreativeTypes;
+        const find = (n: string) => all.find(t => normType(t.name) === n);
+        const out = TYPE_ORDER.map((n, i) => find(n) ?? { id: `list-${i}`, name: n });
+        const k = keep ? normType(keep) : '';
+        if (k && !TYPE_ORDER.includes(k)) out.push(find(k) ?? { id: 'keep', name: keep! });
+        return out;
+    }, [listDocs.seeded, listDocs.types]);
     const [quotas, setQuotas] = useState<BrandQuota[]>([]);
 
     // only the id is stored: the open task is always read from the live list, so it can never be a stale copy
@@ -544,6 +554,7 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
         deleteBrand,
         updateBrand,
         creativeTypes,
+        typeChoices,
         addCreativeType,
         deleteCreativeType,
         scopes,
@@ -578,7 +589,7 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
         isLoading,
         isSyncing
     }), [
-        filteredTasks, designers, activeDesignerId, role, brands, creativeTypes,
+        filteredTasks, designers, activeDesignerId, role, brands, creativeTypes, typeChoices,
         scopes, quotas, selectedTask, setActiveDesignerId, isDrawerOpen, isAddTaskOpen,
         newTaskDefaults, isAddDesignerOpen, filters, lastAddedTaskId,
         viewMode, tasks, isLoading, isSyncing, user, isAdmin, managers, adminNeedsConfirm, accessBlocked, admins, allDesigners, addAdmin, removeAdmin, addDesigner, setDesignerActive, googleUser, authLoading, signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, resendVerification, refreshVerification, chooseRole, changeRole, logout,

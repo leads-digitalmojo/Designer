@@ -8,7 +8,7 @@ import { titleFor } from '../../utils/taskType';
 
 /** The form itself. It only exists while the dialog is open, so every opening starts from a clean form. */
 const AddTaskForm = ({ defaultDate }: { defaultDate: string }) => {
-    const { setAddTaskOpen, addTask, activeDesignerId, brands, creativeTypes, scopes, user } = useTaskContext();
+    const { setAddTaskOpen, addTask, activeDesignerId, brands, typeChoices, scopes, user } = useTaskContext();
     // whoever is signed in is the one assigning the task
     const assignedBy = user?.name || '';
     const [description, setDescription] = useState('');
@@ -100,7 +100,7 @@ const AddTaskForm = ({ defaultDate }: { defaultDate: string }) => {
                                 className="w-full bg-gray-50 dark:bg-slate-800/50 border border-border-light dark:border-border-dark rounded-xl px-4 py-3 pr-10 text-slate-950 dark:text-white font-bold focus:outline-none focus:border-primary transition-all appearance-none cursor-pointer"
                             >
                                 <option value="">Select Type</option>
-                                {creativeTypes.map((t) => (
+                                {typeChoices().map((t) => (
                                     <option key={t.id} value={t.name}>{t.name}</option>
                                 ))}
                             </select>
