@@ -137,7 +137,7 @@ const AddTaskForm = ({ defaultDate }: { defaultDate: string }) => {
                         className="w-full bg-gray-50 dark:bg-slate-800/50 border border-border-light dark:border-border-dark rounded-xl px-4 py-3 text-slate-950 dark:text-white font-semibold placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:border-primary transition-all resize-none shadow-inner"
                     />
                 </div>
-                <div className="flex justify-end gap-3 mt-6">
+                <div className="sticky bottom-0 -mx-5 sm:-mx-8 -mb-5 sm:-mb-8 px-5 sm:px-8 py-4 mt-6 flex justify-end gap-3 bg-background-light dark:bg-background-dark border-t border-border-light dark:border-border-dark">
                     <button
                         type="button"
                         onClick={confirmCancel}

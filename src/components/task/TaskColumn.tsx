@@ -192,7 +192,7 @@ export const TaskColumn = ({
                         {isAddingTo === dateStr && pos && createPortal(
                             <>
                             <div className="fixed inset-0 z-40 bg-slate-900/40" aria-hidden="true" />
-                            <div style={{ position: 'fixed', top: pos.top, left: pos.left, width: FORM_W }} className="z-50 max-h-[calc(100vh-32px)] overflow-y-auto rounded-xl shadow-[0_24px_60px_rgba(15,23,42,0.45)]">
+                            <div style={{ position: 'fixed', top: pos.top, width: Math.min(FORM_W, window.innerWidth - 16), left: Math.max(8, Math.min(pos.left, window.innerWidth - Math.min(FORM_W, window.innerWidth - 16) - 8)), maxHeight: window.innerHeight - pos.top - 16 }} className="z-50 overflow-y-auto rounded-xl shadow-[0_24px_60px_rgba(15,23,42,0.45)]">
 
                             <div className="bg-surface-light dark:bg-surface-dark border-2 border-primary rounded-xl p-6 space-y-5 animate-in fade-in zoom-in-95 duration-200 transition-colors">
                                 <div className="space-y-5">
@@ -260,7 +260,7 @@ export const TaskColumn = ({
 
                                 </div>
 
-                                <div className="flex gap-3 pt-3">
+                                <div className="sticky bottom-0 -mx-6 -mb-6 px-6 py-4 mt-2 flex gap-3 bg-surface-light dark:bg-surface-dark border-t border-border-light dark:border-border-dark">
                                     <button
                                         onClick={handleInlineSubmit}
                                         className="flex-1 bg-primary hover:bg-primary-hover text-slate-950 text-sm font-black uppercase tracking-widest py-3.5 rounded-lg transition-all shadow-lg active:scale-95"
