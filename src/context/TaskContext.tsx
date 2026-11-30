@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useRef, useEffect, useMemo, useCallback, type ReactNode } from 'react';
-import type { Task, Designer, Role, Status, FilterState, Brand, CreativeType, Scope, BrandQuota, AppUser, GoogleUser, RoleProfile, AdminEntry } from '../types';
-import { SUPER_ADMIN_EMAIL, isCompanyEmail } from '../constants/admin';
+import type { Task, Designer, Role, Status, FilterState, Brand, CreativeType, Scope, BrandQuota, AppUser, GoogleUser, RoleProfile, AdminEntry, Leave } from '../types';
+import { SUPER_ADMIN_EMAIL, LEAVE_ADMIN_EMAILS, isCompanyEmail } from '../constants/admin';
 import { designers as initialDesigners, getUpcomingDays, initialCreativeTypes, initialScopes } from '../services/mockData';
 import { sortTypes, ADDED_TYPES, TYPE_RENAMES, TYPE_ORDER } from '../utils/points';
 
@@ -18,6 +18,7 @@ import {
 const tasksCol = collection(db, 'tasks');
 const brandsCol = collection(db, 'brands');
 const quotasCol = collection(db, 'quotas');
+const leavesCol = collection(db, 'leaves');
 // Fields set by the app itself; a caller's copy of them is never written back to a task
 const SERVER_FIELDS = ['id', 'updatedAt', 'createdAt', 'comments', 'doneAt', 'reworkCount', 'reworkedAt'];
 const adminsCol = collection(db, 'admins');
@@ -26,6 +27,15 @@ const usersCol = collection(db, 'users');
 const scopesCol = collection(db, 'scopes');
 const typesCol = collection(db, 'creativeTypes');
 const listsMetaRef = doc(db, 'settings', 'lists');
+// Same name (ignoring case, spacing and punctuation such as - vs –) twice = duplicate. The oldest is kept; admins delete the rest. Tasks refer to names, so nothing breaks.
+const dupeIds = (list: { id: string; name: string; createdAt?: string }[] | null) => {
+    const seen = new Map<string, { id: string; createdAt?: string }>(), extra: string[] = [];
+    for (const x of [...(list ?? [])].sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || '') || a.id.localeCompare(b.id))) {
+        const k = x.name.toLowerCase().replace(/[^\p{L}\p{N}<>]+/gu, '');
+        if (seen.has(k)) extra.push(x.id); else seen.set(k, x);
+    }
+    return extra;
+};
 const clean = <T extends object>(o: T) => JSON.parse(JSON.stringify(o)) as T; // Firestore rejects undefined
 
 interface TaskContextType {
@@ -36,6 +46,13 @@ interface TaskContextType {
     role: Role;
     user: AppUser | null;
     isAdmin: boolean;
+    /** true for the two accounts allowed to mark leaves */
+    canManageLeaves: boolean;
+    leaves: Leave[];
+    addLeave: (leave: { designerId: string; from: string; to: string; reason?: string }) => Promise<void>;
+    deleteLeave: (id: string) => Promise<void>;
+    /** the leave covering this designer on this day, if any */
+    leaveOn: (designerId: string, date: string) => Leave | undefined;
     managers: string[];
     adminNeedsConfirm: boolean;
     /** Why a signed-in person is kept out of the app (null = allowed). The database refuses them too (firestore.rules). */
@@ -59,6 +76,8 @@ interface TaskContextType {
     logout: () => Promise<void>;
 
     addTask: (task: Task) => Promise<void>;
+    /** Sets a task's sub-tasks. Raising it adds the extra ones as separate duplicate tasks under it; lowering it just changes the number. */
+    setSubtasks: (taskId: string, n: number) => Promise<void>;
     updateTaskStatus: (taskId: string, status: Status) => Promise<void>;
     updateTask: (task: Partial<Task> & { id: string }) => Promise<void>;
     deleteTask: (taskId: string) => Promise<void>;
@@ -145,6 +164,19 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
     const email = googleUser?.email?.toLowerCase();
     const onAdminList = !!email && (email === SUPER_ADMIN_EMAIL || !!admins?.some(a => a.email.toLowerCase() === email));
     const isAdmin = onAdminList && !!googleUser?.verified;
+    const canManageLeaves = isAdmin || (!!email && LEAVE_ADMIN_EMAILS.includes(email) && !!googleUser?.verified); // every admin, plus the two named accounts
+    const [leaves, setLeaves] = useState<Leave[]>([]);
+    useEffect(() => {
+        if (!googleUid) return;
+        return onSnapshot(leavesCol, s => setLeaves(s.docs.map(d => d.data() as Leave).sort((a, b) => a.from.localeCompare(b.from))), e => toast.error('Firestore: ' + e.message));
+    }, [googleUid]);
+    const leaveOn = useCallback((designerId: string, date: string) => leaves.find(l => l.designerId === designerId && l.from <= date && date <= l.to), [leaves]);
+    const addLeave = useCallback(async (l: { designerId: string; from: string; to: string; reason?: string }) => {
+        if (!canManageLeaves) { toast.error('Only leave admins can mark leaves'); return; }
+        const id = uid();
+        await setDoc(doc(leavesCol, id), clean({ ...l, id, createdBy: email, createdAt: new Date().toISOString() })).then(() => toast.success('Leave marked')).catch(e => toast.error(e.message));
+    }, [canManageLeaves, email]);
+    const deleteLeave = useCallback(async (id: string) => { await deleteDoc(doc(leavesCol, id)).catch(e => toast.error(e.message)); }, []);
     // an admin who signed up with a password still has to confirm the email once to get admin powers
     const adminNeedsConfirm = onAdminList && !googleUser?.verified;
     // until the team is saved in Firestore the built-in list is used; the first admin to sign in saves it
@@ -293,7 +325,7 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
         batch.set(listsMetaRef, { seededAt: new Date().toISOString() });
         const now = new Date().toISOString();
         for (const [col, items] of [[scopesCol, initialScopes], [typesCol, initialCreativeTypes]] as const) {
-            for (const it of items) { const id = uid(); batch.set(doc(col, id), { id, name: it.name, createdAt: now }); }
+            for (const it of items) { const id = slug(it.name); batch.set(doc(col, id), { id, name: it.name, createdAt: now }); }
         }
         batch.commit().catch(e => toast.error(e.message));
     }, [googleUid, listDocs.seeded]);
@@ -323,8 +355,9 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
             batch.commit().catch(e => toast.error(e.message));
         }
     }, [isAdmin, tasks]);
-    const scopes: Scope[] = listDocs.seeded && listDocs.scopes ? listDocs.scopes : initialScopes;
-    const creativeTypes: CreativeType[] = sortTypes(listDocs.seeded && listDocs.types ? listDocs.types : initialCreativeTypes).filter(t => !/^misc/i.test(t.name));
+    const noDupes = <T extends { id: string; name: string; createdAt?: string }>(l: T[]) => { const d = new Set(dupeIds(l)); return l.filter(x => !d.has(x.id)); };
+    const scopes: Scope[] = noDupes(listDocs.seeded && listDocs.scopes ? listDocs.scopes : initialScopes);
+    const creativeTypes: CreativeType[] = sortTypes(noDupes(listDocs.seeded && listDocs.types ? listDocs.types : initialCreativeTypes)).filter(t => !/^misc/i.test(t.name));
     const typeChoices = useCallback((keep?: string): CreativeType[] => {
         const all = listDocs.seeded && listDocs.types ? listDocs.types : initialCreativeTypes;
         const find = (n: string) => all.find(t => normType(t.name) === n);
@@ -374,12 +407,18 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
             setQuotas(qs);
         }, err => toast.error('Firestore: ' + err.message));
     }, [googleUid]);
+    // A task created with n sub-tasks becomes n separate tasks: the one given, plus n-1 duplicates under it.
+    // Each holds 1 sub-task, so the counts still add up to n. Their times are a millisecond apart so the copies sit under the original.
     const addTask = useCallback(async (task: Task) => {
-        const id = uid();
-        const now = new Date().toISOString();
-        setDoc(doc(tasksCol, id), clean({ ...task, id, createdAt: now, updatedAt: now })).catch(e => toast.error(e.message));
-        setLastAddedTaskId(id);
-        toast.success('Task created successfully');
+        const n = Math.min(Math.max(1, Math.floor(task.subtasks ?? 1)), 50);
+        const base = Date.now(), ids: string[] = [];
+        for (let i = 0; i < n; i++) {
+            const id = uid(), at = new Date(base + i).toISOString();
+            ids.push(id);
+            setDoc(doc(tasksCol, id), clean({ ...task, id, ...(n > 1 && { subtasks: 1 }), createdAt: at, updatedAt: at })).catch(e => toast.error(e.message));
+        }
+        setLastAddedTaskId(ids[0]);
+        toast.success(n > 1 ? `Task created with ${n - 1} duplicate${n > 2 ? 's' : ''}` : 'Task created successfully');
     }, []);
 
     // `extra` carries values only Firestore can compute (counters), so they are applied on the server, not from a local copy.
@@ -403,6 +442,22 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
         patch.updatedAt = now;
         updateDoc(doc(tasksCol, updated.id), patch).catch(e => toast.error(e.message));
     }, [tasks]);
+
+    const setSubtasks = useCallback(async (taskId: string, n: number) => {
+        const task = tasks.find(t => t.id === taskId);
+        if (!task) return;
+        const have = Math.max(1, task.subtasks ?? 1), want = Math.min(Math.max(1, Math.floor(n)), 50);
+        if (want <= have) { await updateTask({ id: taskId, subtasks: want }); return; }
+        // the extra sub-tasks become duplicates under this task (fresh, Pending, 1 sub-task each); this task keeps its own count
+        const base = Date.now(), now = (i: number) => new Date(base + i).toISOString();
+        for (let i = 1; i <= want - have; i++) {
+            const id = uid();
+            const { comments, doneAt, reworkedAt, reworkCount, originalDate, ...rest } = task;
+            void comments; void doneAt; void reworkedAt; void reworkCount; void originalDate;
+            setDoc(doc(tasksCol, id), clean({ ...rest, id, status: 'Pending' as Status, subtasks: 1, createdAt: now(i), updatedAt: now(i) })).catch(e => toast.error(e.message));
+        }
+        toast.success(`${want - have} duplicate${want - have > 1 ? 's' : ''} created`);
+    }, [tasks, updateTask]);
 
     const updateTaskStatus = useCallback(async (taskId: string, status: Status) => {
         const task = tasks.find(t => t.id === taskId);
@@ -467,6 +522,12 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
         const id = uid();
         return setDoc(doc(col, id), { id, name: n, createdAt: new Date().toISOString() }).then(() => toast.success(`${label} "${n}" added`)).catch(e => toast.error(e.message));
     };
+    useEffect(() => {
+        if (!isAdmin) return;
+        for (const [col, list] of [[scopesCol, listDocs.scopes], [typesCol, listDocs.types]] as const) {
+            dupeIds(list).forEach(id => deleteDoc(doc(col, id)).catch(() => {}));
+        }
+    }, [isAdmin, listDocs.scopes, listDocs.types]);
     const addCreativeType = useCallback(async (name: string) => { await addListItem(typesCol, creativeTypes, name, 'Creative type'); }, [creativeTypes]);
     const deleteCreativeType = useCallback(async (id: string) => { await deleteDoc(doc(typesCol, id)).catch(e => toast.error(e.message)); }, []);
     const addScope = useCallback(async (name: string) => { await addListItem(scopesCol, scopes, name, 'Scope'); }, [scopes]);
@@ -525,6 +586,7 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
         role,
         user,
         isAdmin,
+        canManageLeaves, leaves, addLeave, deleteLeave, leaveOn,
         managers,
         adminNeedsConfirm,
         accessBlocked,
@@ -545,7 +607,7 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
         chooseRole,
         changeRole,
         logout,
-        addTask,
+        addTask, setSubtasks,
         updateTaskStatus,
         updateTask,
         deleteTask,
@@ -592,8 +654,8 @@ export const TaskProvider = ({ children }: { children: ReactNode }) => {
         filteredTasks, designers, activeDesignerId, role, brands, creativeTypes, typeChoices,
         scopes, quotas, selectedTask, setActiveDesignerId, isDrawerOpen, isAddTaskOpen,
         newTaskDefaults, isAddDesignerOpen, filters, lastAddedTaskId,
-        viewMode, tasks, isLoading, isSyncing, user, isAdmin, managers, adminNeedsConfirm, accessBlocked, admins, allDesigners, addAdmin, removeAdmin, addDesigner, setDesignerActive, googleUser, authLoading, signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, resendVerification, refreshVerification, chooseRole, changeRole, logout,
-        addTask, updateTaskStatus, updateTask, deleteTask, addBrand,
+        viewMode, tasks, isLoading, isSyncing, user, isAdmin, canManageLeaves, leaves, addLeave, deleteLeave, leaveOn, managers, adminNeedsConfirm, accessBlocked, admins, allDesigners, addAdmin, removeAdmin, addDesigner, setDesignerActive, googleUser, authLoading, signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, resendVerification, refreshVerification, chooseRole, changeRole, logout,
+        addTask, setSubtasks, updateTaskStatus, updateTask, deleteTask, addBrand,
         deleteBrand, updateBrand, addCreativeType, deleteCreativeType, addScope,
         deleteScope, updateQuota, deleteQuota, addComment,
         registerScrollContainer, scrollToToday, scrollByAmount, setViewMode

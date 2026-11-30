@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth, parseISO, addDays, differenceInCalendarDays } from 'date-fns';
 import { cn } from '../utils/cn';
 import type { Task, Designer } from '../types';
+import { LeavesDialog } from '../components/dashboard/LeavesDialog';
 import { ScopeTrackingTab } from '../components/dashboard/ScopeTrackingTab';
 import { countPoints, r2, DAILY_TARGET, TARGET_LABEL, WORKDAY_HOURS } from '../utils/points';
 import { statusLabel, typeStyle, OPEN_STATUSES, splitKinds, sumUnits } from '../utils/taskType';
@@ -238,6 +239,8 @@ export const Dashboard = () => {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-3">
+                            <LeavesDialog />
+                            <div className="h-8 w-px bg-border-dark mx-1 hidden md:block"></div>
                             <div className="flex bg-background-light dark:bg-background-dark rounded-lg p-1 border border-border-light dark:border-border-dark">
                                 <button onClick={() => setRange('today')} className={cn("px-3 py-1.5 text-sm font-bold rounded-md transition-colors", isToday ? "bg-primary text-slate-900 shadow-sm" : "text-text-muted dark:text-text-muted-dark hover:text-text-main dark:hover:text-text-main-dark")}>
                                     Today

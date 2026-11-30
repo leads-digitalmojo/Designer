@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 
 export const Header = () => {
     const { theme, toggleTheme } = useTheme();
-    const { allTasks, role, setFilters, setSelectedTask, user, logout, changeRole, isAdmin, adminNeedsConfirm, resendVerification, refreshVerification } = useTaskContext();
+    const { allTasks, role, setFilters, setSelectedTask, user, logout, changeRole, isAdmin, canManageLeaves, adminNeedsConfirm, resendVerification, refreshVerification } = useTaskContext();
     const location = useLocation();
     const navigate = useNavigate();
     const [isNotificationOpen, setIsNotificationOpen] = useState(false);
@@ -146,6 +146,15 @@ export const Header = () => {
                     >
                         Daily Log
                     </Link>
+
+                    {canManageLeaves && (
+                        <Link
+                            to="/leaves"
+                            className={`text-l font-bold tracking-wide transition-colors ${location.pathname === '/leaves' ? 'text-text-main dark:text-text-main-dark' : 'text-text-muted dark:text-text-muted-dark hover:text-text-main dark:hover:text-text-main-dark'}`}
+                        >
+                            Leaves
+                        </Link>
+                    )}
 
                     {isAdmin && (
                         <Link

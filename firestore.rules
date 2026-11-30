@@ -23,6 +23,13 @@ service cloud.firestore {
     // Scope targets per brand: everyone can see them, only admins set them.
     match /quotas/{id}        { allow read: if member(); allow write: if isAdmin(); }
 
+    // Leaves: everyone can see them, every admin (and the two leave accounts) can mark them.
+    match /leaves/{id} {
+      allow read: if member();
+      allow write: if isAdmin() || (signedIn() && request.auth.token.email_verified == true &&
+        mail() in ['abiram@digitalmojo.in', 'nagaraju@digitalmojo.in']);
+    }
+
     // Everyone saves their own role choice, nobody else's.
     match /users/{uid} {
       allow read: if member();

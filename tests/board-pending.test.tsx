@@ -25,7 +25,7 @@ vi.mock('../src/context/TaskContext', () => ({
     useTaskContext: () => ({
         tasks: all, allTasks: all, activeDesignerId: 'd1', registerScrollContainer: () => {},
         filters: { status: [], dateRange: { start: null, end: null }, searchQuery: '' },
-        lastAddedTaskId: null, isLoading: false, isSyncing: false, role: 'Manager', updateTask: () => {}, addTask: () => {},
+        lastAddedTaskId: null, isLoading: false, isSyncing: false, role: 'Manager', updateTask: () => {}, addTask: () => {}, leaveOn: () => undefined,
         creativeTypes: [], typeChoices: () => [], scopes: [], brands: [], user: { name: 'M', kind: 'manager' }, managers: [], viewMode: 'comfortable',
         setSelectedTask: () => {}, designers: [{ id: 'd1', name: 'D1' }],
     }),

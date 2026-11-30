@@ -7,7 +7,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '../../utils/cn';
 import type { Status } from '../../types';
 import { canChangeTaskDates } from '../../constants/admin';
-import { format, parseISO, isPast, endOfDay } from 'date-fns';
+import { format, parseISO } from 'date-fns';
+import { DueOn } from '../common/DueOn';
 
 export const TaskDrawer = () => {
     const {
@@ -30,7 +31,7 @@ export const TaskDrawer = () => {
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editForm, setEditForm] = useState({ title: '', description: '', designerId: '', brand: '', creativeType: '', scope: '' });
     const [newComment, setNewComment] = useState('');
-    const { updateTask, deleteTask, user } = useTaskContext();
+    const { updateTask, deleteTask, setSubtasks, user } = useTaskContext();
     const canChangeDate = canChangeTaskDates(user?.kind, user?.name);
     const isEditing = !!selectedTask && editingId === selectedTask.id;
     const startEditing = () => {
@@ -71,16 +72,9 @@ export const TaskDrawer = () => {
 
     const canEdit = (): boolean => {
         if (!selectedTask) return false;
-        const isPastDate = isPast(endOfDay(parseISO(selectedTask.date)));
-
         if (role === 'Manager') return true;
-
-        if (role === 'Designer') {
-            if (isPastDate) return false;
-            if (selectedTask.designerId !== activeDesignerId) return false;
-            if (selectedTask.status === 'Pending') return true;
-        }
-        return false;
+        // designers can edit and delete any task on their own board, whatever its status or date
+        return role === 'Designer' && selectedTask.designerId === activeDesignerId;
     };
 
     const formatDate = (isoString?: string) => {
@@ -122,7 +116,7 @@ export const TaskDrawer = () => {
                                             >
                                                 <span className="material-symbols-outlined font-bold">edit</span>
                                             </button>
-                                            {role === 'Manager' && (
+                                            {(
                                                 <button
                                                     onClick={handleDelete}
                                                     className="p-2 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-full transition-colors text-slate-900 dark:text-slate-200 hover:text-red-500"
@@ -450,17 +444,16 @@ export const TaskDrawer = () => {
                                         <select
                                             id="drawer-subtasks"
                                             value={selectedTask.subtasks ?? 1}
-                                            onChange={e => updateTask({ id: selectedTask.id, subtasks: Number(e.target.value) })}
+                                            onChange={e => setSubtasks(selectedTask.id, Number(e.target.value))}
                                             className="bg-primary border-2 border-slate-900 rounded-xl px-4 py-2 text-base font-black text-slate-950 focus:outline-none cursor-pointer shadow-sm"
                                         >
                                             {Array.from({ length: Math.max(20, selectedTask.subtasks ?? 1) }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}</option>)}
                                         </select>
                                     </div>
                                     <div>
-                                        <label className="text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 mb-1 block">Due Date</label>
-                                        <div className="mt-1 flex items-center gap-2 px-3 py-2.5 bg-gray-50 dark:bg-slate-800/50 border border-border-light dark:border-border-dark rounded-xl">
-                                            <span className="material-symbols-outlined text-slate-900 dark:text-slate-200 text-sm">calendar_today</span>
-                                            <span className="text-slate-950 dark:text-white text-sm font-bold uppercase tracking-widest">{selectedTask.date}</span>
+                                        <label className="text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 mb-1 block">Due On</label>
+                                        <div className="mt-1">
+                                            <DueOn date={selectedTask.date} endDate={selectedTask.endDate} onChange={(d, e) => updateTask({ id: selectedTask.id, date: d, endDate: e })} />
                                         </div>
                                     </div>
                                     {canChangeDate && (

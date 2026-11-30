@@ -4,11 +4,12 @@ import React, { useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTaskContext } from '../../context/TaskContext';
 import { TaskCard } from './TaskCard';
+import { DueOn } from '../common/DueOn';
 import { cn } from '../../utils/cn';
 import { canChangeTaskDates } from '../../constants/admin';
-import { isPast, endOfDay, parseISO, differenceInCalendarDays } from 'date-fns';
+import { parseISO, differenceInCalendarDays } from 'date-fns';
 import type { Task } from '../../types';
-import { titleFor, isSynced, syncedDay } from '../../utils/taskType';
+import { titleFor, isSynced, syncedDay, dueDate } from '../../utils/taskType';
 
 interface TaskColumnProps {
     dateStr: string;
@@ -28,7 +29,7 @@ export const TaskColumn = ({
     isAddingTo,
     setIsAddingTo,
 }: TaskColumnProps) => {
-    const { tasks, role, updateTask, addTask, activeDesignerId, typeChoices, scopes, user } = useTaskContext();
+    const { tasks, updateTask, addTask, activeDesignerId, typeChoices, scopes, user, leaveOn } = useTaskContext();
     // account managers who signed in with a name outside the fixed list are added to the dropdown
     // whoever is signed in is the one assigning the task
     const assignedByName = user?.name || '';
@@ -39,6 +40,7 @@ export const TaskColumn = ({
     const [inlineScope, setInlineScope] = useState(defaultScope);
     const [inlinePriority, setInlinePriority] = useState(false);
     const [inlineSubtasks, setInlineSubtasks] = useState(1);
+    const [inlineEnd, setInlineEnd] = useState<string | undefined>();
     const titleValue = titleFor(inlineBrand, inlineCreativeType);
 
     // The add-task form floats beside the Add Task button (right side; left if no room).
@@ -55,9 +57,8 @@ export const TaskColumn = ({
         setIsAddingTo(dateStr);
     };
 
-    const date = parseISO(dateStr);
-    const isPastDate = isPast(endOfDay(date));
-    const canAdd = role === 'Manager' || !isPastDate;
+    const leave = leaveOn(activeDesignerId, dateStr);
+    const canAdd = true; // managers and designers can add on any day
     const isSelected = dateStr === selectedDateStr;
 
     const handleDragStart = (e: React.DragEvent, taskId: string) => {
@@ -93,6 +94,7 @@ export const TaskColumn = ({
             link: '',
             status: 'Pending',
             date: dateStr,
+            ...(inlineEnd && inlineEnd > dateStr && { endDate: inlineEnd }),
             designerId: activeDesignerId,
             brand: inlineBrand,
             creativeType: inlineCreativeType,
@@ -117,6 +119,7 @@ export const TaskColumn = ({
         setInlineScope(defaultScope);
         setInlinePriority(false);
         setInlineSubtasks(1);
+        setInlineEnd(undefined);
     };
 
     const confirmCancelInline = () => {
@@ -141,7 +144,7 @@ export const TaskColumn = ({
             onDrop={(e) => handleDrop(e, dateStr)}
             className={cn(
                 "min-h-[500px] transition-colors",
-                isSelected ? "bg-surface-dark/5 dark:bg-surface-light/5" : "hover:bg-surface-dark/5 dark:hover:bg-surface-light/5"
+                leave ? "bg-red-100 dark:bg-red-950/40 hover:bg-red-100 dark:hover:bg-red-950/40" : isSelected ? "bg-surface-dark/5 dark:bg-surface-light/5" : "hover:bg-surface-dark/5 dark:hover:bg-surface-light/5"
             )}
         >
             <div className="p-2 space-y-3">
@@ -156,9 +159,10 @@ export const TaskColumn = ({
                         >
                             <TaskCard
                                 task={task}
-                                carried={task.date < dateStr && !isSynced(task)}
-                                lateDays={task.date < dateStr && isSynced(task) ? differenceInCalendarDays(parseISO(dateStr), parseISO(task.date)) : 0}
-                                ghost={task.date === dateStr && isSynced(task) && syncedDay(task) > task.date}
+                                carried={dueDate(task) < dateStr && !isSynced(task)}
+                                rolling={task.date < dateStr && dueDate(task) >= dateStr && !isSynced(task)}
+                                lateDays={dueDate(task) < dateStr && isSynced(task) ? differenceInCalendarDays(parseISO(dateStr), parseISO(dueDate(task))) : 0}
+                                ghost={task.date === dateStr && isSynced(task) && syncedDay(task) > dueDate(task)}
                             />
                         </div>
                     ))
@@ -167,7 +171,12 @@ export const TaskColumn = ({
                         <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">No tasks</span>
                     </div>
                 )}
-                {canAdd && (
+                {canAdd && leave && (
+                    <div className="mt-2 py-3 rounded-xl border-2 border-dashed border-red-400 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 text-[11px] font-bold uppercase tracking-widest text-center" title={leave.reason}>
+                        On leave
+                    </div>
+                )}
+                {canAdd && !leave && (
                     <div className="mt-2 group/add" ref={wrapRef}>
 
                             <button
@@ -220,6 +229,10 @@ export const TaskColumn = ({
                                         >
                                             {Array.from({ length: 20 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}</option>)}
                                         </select>
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <label className="text-xs font-black text-slate-500 dark:text-slate-400 uppercase tracking-tight">Due on</label>
+                                        <DueOn lockStart date={dateStr} endDate={inlineEnd} onChange={(_, e) => setInlineEnd(e)} />
                                     </div>
                                     <label className="flex items-center gap-2 text-xs font-black uppercase tracking-tight text-red-600 cursor-pointer">
                                         <input type="checkbox" checked={inlinePriority} onChange={e => setInlinePriority(e.target.checked)} className="size-4 accent-red-600" />

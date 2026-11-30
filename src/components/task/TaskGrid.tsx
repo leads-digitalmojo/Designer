@@ -7,10 +7,10 @@ import { TaskColumn } from './TaskColumn';
 import type { Task } from '../../types';
 import { usePointEntries } from '../../utils/counts';
 import { countPoints, r2, DAILY_TARGET, TARGET_LABEL } from '../../utils/points';
-import { OPEN_STATUSES, isSynced, syncedDay } from '../../utils/taskType';
+import { OPEN_STATUSES, isSynced, syncedDay, dueDate } from '../../utils/taskType';
 
 export const TaskGrid = () => {
-    const { tasks, allTasks, activeDesignerId, registerScrollContainer, filters, lastAddedTaskId, isLoading, isSyncing } = useTaskContext();
+    const { tasks, allTasks, activeDesignerId, registerScrollContainer, filters, lastAddedTaskId, isLoading, isSyncing, leaveOn } = useTaskContext();
 
     const counts = usePointEntries();
 
@@ -108,7 +108,7 @@ export const TaskGrid = () => {
         allTasks.forEach(t => {
             if (t.designerId !== activeDesignerId || !isSynced(t)) return;
             const d = syncedDay(t);
-            if (d <= t.date) return;
+            if (d <= dueDate(t)) return;
             if (filters.status.length > 0 && !filters.status.includes(t.status)) return;
             if (filters.dateRange.start && filters.dateRange.end && (d < filters.dateRange.start || d > filters.dateRange.end)) return;
             (result[d] ??= []).push(t);
@@ -152,6 +152,7 @@ export const TaskGrid = () => {
                                     const date = parseISO(dateStr);
                                     const isToday = isSameDay(date, today);
                                     const isSelected = dateStr === selectedDateStr;
+                                    const onLeave = !!leaveOn(activeDesignerId, dateStr);
                                     // points the active designer logged that day (only for days that have happened)
                                     const dayCounts = counts.filter(c => c.designerId === activeDesignerId && c.date === dateStr);
                                     const dayPts = dateStr <= format(today, 'yyyy-MM-dd') && (date.getDay() % 6 !== 0 || dayCounts.length > 0)
@@ -171,12 +172,14 @@ export const TaskGrid = () => {
                                                 isSelected ? "bg-background-light dark:bg-background-dark" : "bg-background-light dark:bg-background-dark"
                                             )}>
                                                 <div className={cn(
-                                                    "rounded-xl border bg-surface-light dark:bg-surface-dark px-4 py-3 flex items-center justify-between gap-2 shadow-sm transition-colors",
+                                                    "rounded-xl border px-4 py-3 flex items-center justify-between gap-2 shadow-sm transition-colors",
+                                                    onLeave ? "bg-red-100 dark:bg-red-950/40 border-red-400" : "bg-surface-light dark:bg-surface-dark",
                                                     isToday ? "border-t-4 border-t-primary border-border-light dark:border-border-dark" : isSelected ? "border-primary/50" : "border-border-light dark:border-border-dark hover:border-primary/30"
                                                 )}>
                                                     <div className="flex flex-col">
                                                         <span className="text-xs uppercase font-bold tracking-widest flex items-center gap-2 text-text-muted dark:text-text-muted-dark">
                                                             {format(date, 'EEEE')}
+                                                            {onLeave && <span className="bg-red-600 text-white text-[10px] px-1.5 py-0.5 rounded font-bold">ON LEAVE</span>}
                                                             {isToday && <span className="bg-primary text-slate-900 text-[10px] px-1.5 py-0.5 rounded font-bold">TODAY</span>}
                                                         </span>
                                                         <span className="text-xl font-bold text-text-main dark:text-text-main-dark">{format(date, 'MMM d')}</span>

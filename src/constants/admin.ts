@@ -7,3 +7,6 @@ export const isCompanyEmail = (email?: string | null) => !!email && COMPANY_DOMA
 
 /** Account managers and the designer Nagaraj may change task dates. Matched on the name, so "Nagaraj" and "Nagaraju" both count. */
 export const canChangeTaskDates = (kind?: string, name?: string | null) => kind === 'manager' || (kind === 'designer' && !!name && /nagaraj/i.test(name));
+
+/** These accounts can always mark leaves; every admin can too. Firestore rules enforce the same. */
+export const LEAVE_ADMIN_EMAILS = ['abiram@digitalmojo.in', 'nagaraju@digitalmojo.in'];

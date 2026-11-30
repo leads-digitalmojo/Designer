@@ -12,7 +12,7 @@ import { countPoints, r2, DAILY_TARGET } from '../../utils/points';
 import { getUpcomingDays } from '../../services/mockData';
 
 export const TaskToolbar = () => {
-    const { scrollByAmount, filters, setFilters, viewMode, setViewMode, activeDesignerId, addTask, designers, creativeTypes, typeChoices, brands, scopes } = useTaskContext();
+    const { scrollByAmount, filters, setFilters, viewMode, setViewMode, activeDesignerId, addTask, leaveOn, designers, creativeTypes, typeChoices, brands, scopes } = useTaskContext();
     const counts = usePointEntries();
     const navigate = useNavigate();
     const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -84,13 +84,15 @@ export const TaskToolbar = () => {
         const cols = (head || []).map(h => h.trim().toLowerCase().replace(/\s*\(.*\)/, ''));
         if (!cols.includes('task')) return void toast.error('Sheet needs a "Task" column. Download the template.');
         const find = <T extends { name: string }>(list: T[], v: string) => list.find(x => x.name.toLowerCase() === v.toLowerCase());
-        let n = 0; const bad: string[] = [];
+        let n = 0, onLeave = 0; const bad: string[] = [];
         for (const r of body) {
             const o: Record<string, string> = {};
             cols.forEach((c, i) => (o[c] = (r[i] || '').trim()));
             if (!o.task) continue;
             const d = o.designer ? find(designers, o.designer) : designers.find(x => x.id === activeDesignerId);
             if (!d) { bad.push(o.designer); continue; }
+            const day = /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : format(new Date(), 'yyyy-MM-dd');
+            if (leaveOn(d.id, day)) { onLeave++; continue; }
             await addTask({
                 id: '', title: o.task, description: '', link: '', status: 'Pending',
                 date: /^\d{4}-\d{2}-\d{2}$/.test(o.date) ? o.date : format(new Date(), 'yyyy-MM-dd'),
@@ -100,6 +102,7 @@ export const TaskToolbar = () => {
             });
             n++;
         }
+        if (onLeave) toast.error(`Skipped ${onLeave} row(s): designer on leave that day`);
         if (bad.length) toast.error(`Skipped ${bad.length} row(s), unknown designer: ${[...new Set(bad)].join(', ')}`);
         toast.success(`Imported ${n} task${n === 1 ? '' : 's'}`);
         if (fileRef.current) fileRef.current.value = '';

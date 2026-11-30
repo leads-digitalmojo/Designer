@@ -6,6 +6,7 @@ import { ScopeDashboard } from './pages/ScopeDashboard';
 import { Categories } from './pages/Categories';
 import { DailyLog } from './pages/DailyLog';
 import { Team } from './pages/Team';
+import { Leaves } from './pages/Leaves';
 import { AuthGate } from './pages/Login';
 import { Toaster } from 'react-hot-toast';
 import { ThemeProvider } from './context/ThemeContext';
@@ -28,6 +29,9 @@ function App() {
               } />
               <Route path="/team" element={
                 <Team />
+              } />
+              <Route path="/leaves" element={
+                <Leaves />
               } />
               <Route path="/log" element={
                 <DailyLog />

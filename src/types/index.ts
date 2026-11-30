@@ -68,6 +68,8 @@ export interface Task {
     date: string; // YYYY-MM-DD format: the due date. Changes when the task is moved to another day.
     /** The day the task was first assigned. Set once, the first time `date` is changed, and never changed after that. */
     originalDate?: string;
+    /** Optional last day (YYYY-MM-DD) of a From – To task. The task rolls forward day by day until then and is due on it. */
+    endDate?: string;
     designerId: string;
     brand?: string;
     creativeType?: string;
@@ -126,4 +128,15 @@ export interface FilterState {
         end: string | null;
     };
     searchQuery: string;
+}
+
+/** A designer's approved leave, both dates included (YYYY-MM-DD). */
+export interface Leave {
+    id: string;
+    designerId: string;
+    from: string;
+    to: string;
+    reason?: string;
+    createdBy?: string;
+    createdAt?: string;
 }

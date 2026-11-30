@@ -57,7 +57,7 @@ export const ScopeTrackingTab = () => {
                 <div>
                     <h3 className="text-2xl font-bold text-text-main dark:text-text-main-dark tracking-tight">{scope} Scope</h3>
                     <p className="text-sm font-semibold text-text-muted dark:text-text-muted-dark">
-                        {rows.length} brand{rows.length === 1 ? '' : 's'} · targets {total.ts} statics + {total.tr} reels · delivered {total.ds} + {total.dr}
+                        {total.ts + total.tr ? `${total.ds + total.dr} of ${total.ts + total.tr} delivered in ${format(new Date(month + '-01'), 'MMMM yyyy')}` : 'No targets set yet'}
                         {!isAdmin && ' · only admins can set targets'}
                     </p>
                 </div>

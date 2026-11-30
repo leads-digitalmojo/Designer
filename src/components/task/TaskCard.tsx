@@ -11,7 +11,7 @@ import { differenceInCalendarDays, parseISO, format } from 'date-fns';
  * `lateDays`: a task finished (in review / approved) that many days after its assigned day; shown on the day it was done.
  * `ghost`: the same task on its assigned day, which stays red and pending as it was that day.
  */
-export const TaskCard = memo(({ task, carried = false, lateDays = 0, ghost = false }: { task: Task; carried?: boolean; lateDays?: number; ghost?: boolean }) => {
+export const TaskCard = memo(({ task, carried = false, rolling = false, lateDays = 0, ghost = false }: { task: Task; carried?: boolean; rolling?: boolean; lateDays?: number; ghost?: boolean }) => {
     const status = ghost ? 'Pending' : task.status;
     const { setSelectedTask, viewMode, updateTask, managers } = useTaskContext();
 
@@ -50,7 +50,7 @@ export const TaskCard = memo(({ task, carried = false, lateDays = 0, ghost = fal
 
     const currentStyle = statusColors[status] || statusColors.Pending;
     const isCompact = viewMode === 'compact';
-    const daysLate = carried ? differenceInCalendarDays(new Date(), parseISO(task.date)) : 0;
+    const daysLate = carried ? differenceInCalendarDays(new Date(), parseISO(task.endDate || task.date)) : 0;
     const type = typeStyle(task.creativeType);
 
     const handleAssignByChange = (newValue: string) => {
@@ -117,6 +117,17 @@ export const TaskCard = memo(({ task, carried = false, lateDays = 0, ghost = fal
                 <div className={cn("flex flex-wrap items-center justify-between gap-x-2 font-bold", status === 'Approved' ? "text-green-900 dark:text-green-200" : "text-blue-700 dark:text-blue-300", isCompact ? "text-[10px]" : "text-xs mb-1")}>
                     <span>Assigned {format(parseISO(task.originalDate || task.date), 'MMM d')}</span>
                     <span className="uppercase tracking-wide">Done {lateDays} day{lateDays > 1 ? 's' : ''} late</span>
+                </div>
+            )}
+            {rolling && (
+                <div className={cn("flex flex-wrap items-center justify-between gap-x-2 font-bold text-slate-700 dark:text-slate-300", isCompact ? "text-[10px]" : "text-xs mb-1")}>
+                    <span>Assigned {format(parseISO(task.date), 'MMM d')}</span>
+                    <span className="uppercase tracking-wide">{task.endDate === format(new Date(), 'yyyy-MM-dd') ? 'Due today' : `Due ${format(parseISO(task.endDate!), 'MMM d')}`}</span>
+                </div>
+            )}
+            {!carried && !rolling && !lateDays && task.endDate && task.endDate > task.date && (
+                <div className={cn("font-bold text-slate-600 dark:text-slate-300", isCompact ? "text-[10px]" : "text-xs mb-1")}>
+                    {format(parseISO(task.date), 'MMM d')} – {format(parseISO(task.endDate), 'MMM d')}
                 </div>
             )}
             {carried && (

@@ -51,3 +51,6 @@ export const syncedDay = (t: Pick<Task, 'doneAt' | 'updatedAt' | 'date'>) => {
     const at = t.doneAt || t.updatedAt;
     return at ? format(new Date(at), 'yyyy-MM-dd') : t.date;
 };
+
+/** The day a task is due: the end of its range, or its single day. */
+export const dueDate = (t: Pick<Task, 'date' | 'endDate'>) => t.endDate || t.date;
