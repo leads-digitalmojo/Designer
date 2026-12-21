@@ -9,6 +9,7 @@ import type { Status } from '../../types';
 import { canChangeTaskDates } from '../../constants/admin';
 import { format, parseISO } from 'date-fns';
 import { DueOn } from '../common/DueOn';
+import { iterations } from './TaskCard';
 
 export const TaskDrawer = () => {
     const {
@@ -450,6 +451,10 @@ export const TaskDrawer = () => {
                                             {Array.from({ length: Math.max(20, selectedTask.subtasks ?? 1) }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}</option>)}
                                         </select>
                                     </div>
+                                    {iterations(selectedTask) !== null && <div className="flex items-center justify-between gap-3 rounded-xl bg-violet-50 dark:bg-violet-900/20 border-2 border-violet-300 dark:border-violet-700 px-4 py-3">
+                                        <span className="text-xs font-black uppercase tracking-wider text-slate-950 dark:text-white">Iterations</span>
+                                        <span className="text-base font-black text-violet-700 dark:text-violet-300">{iterations(selectedTask)}</span>
+                                    </div>}
                                     <div>
                                         <label className="text-[11px] font-bold uppercase tracking-wider text-slate-900 dark:text-slate-200 mb-1 block">Due On</label>
                                         <div className="mt-1">

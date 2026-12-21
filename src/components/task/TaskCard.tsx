@@ -11,6 +11,11 @@ import { differenceInCalendarDays, parseISO, format } from 'date-fns';
  * `lateDays`: a task finished (in review / approved) that many days after its assigned day; shown on the day it was done.
  * `ghost`: the same task on its assigned day, which stays red and pending as it was that day.
  */
+/** Iterations = comments on the task. Only counted for tasks created after this went live; older tasks get null (not shown). */
+const ITERATIONS_FROM = '2026-12-08T12:57:00Z';
+// eslint-disable-next-line react-refresh/only-export-components
+export const iterations = (t: Task) => (t.createdAt ?? '') >= ITERATIONS_FROM ? t.comments?.length ?? 0 : null;
+
 export const TaskCard = memo(({ task, carried = false, rolling = false, lateDays = 0, ghost = false }: { task: Task; carried?: boolean; rolling?: boolean; lateDays?: number; ghost?: boolean }) => {
     const status = ghost ? 'Pending' : task.status;
     const { setSelectedTask, viewMode, updateTask, managers } = useTaskContext();
@@ -157,7 +162,7 @@ export const TaskCard = memo(({ task, carried = false, rolling = false, lateDays
                 </p>
             )}
 
-            {!isCompact && (task.brand || task.scope || (task.reworkCount || 0) > 0) && (
+            {!isCompact && (task.brand || task.scope || (task.reworkCount || 0) > 0 || iterations(task) !== null) && (
                 <div className="flex flex-wrap gap-1">
                     {task.brand && (
                         <span className="px-2 py-0.5 bg-primary text-slate-900 border border-primary/20 rounded text-[11px] font-bold uppercase tracking-wide shadow-sm">{task.brand}</span>
@@ -166,6 +171,9 @@ export const TaskCard = memo(({ task, carried = false, rolling = false, lateDays
                         <span className="px-1.5 py-0.5 bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 border border-green-200 dark:border-green-800 rounded text-[11px] font-bold uppercase tracking-wide">{task.scope}</span>
                     )}
                     <span className="px-2 py-0.5 bg-slate-900 dark:bg-primary text-white dark:text-slate-950 border border-slate-900 dark:border-primary rounded text-[11px] font-black uppercase tracking-wide shadow-sm">Sub-tasks: {task.subtasks ?? 1}</span>
+                    {iterations(task) !== null && (
+                        <span className="px-1.5 py-0.5 bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 rounded text-[11px] font-bold uppercase tracking-wide">Iterations: {iterations(task)}</span>
+                    )}
                     {(task.reworkCount || 0) > 0 && (
                         <span className="px-1.5 py-0.5 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800 rounded text-[11px] font-bold uppercase tracking-wide flex items-center gap-1">
                             <span className="material-symbols-outlined text-[11px]">refresh</span>
